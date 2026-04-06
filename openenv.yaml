@@ -1,0 +1,46 @@
+name: school-dropout-prevention-agent
+description: >
+  AI agent that delivers educational interventions to prevent student dropouts
+  across a district grid. 15M children drop out yearly in India — this agent helps fix that.
+version: "1.0.0"
+
+server:
+  port: 7860
+  health_endpoint: /health
+
+endpoints:
+  reset:
+    method: POST
+    path: /reset
+    description: Start a new episode. Scenarios: rural_support | budget_crisis | monsoon_emergency
+  step:
+    method: POST
+    path: /step
+    description: Execute one action (move, intervene, restock, wait)
+  state:
+    method: GET
+    path: /state
+    description: Current episode metadata
+  tasks:
+    method: GET
+    path: /tasks
+    description: List all 3 tasks and action schema
+  grader:
+    method: GET
+    path: /grader
+    description: Normalized score 0.0-1.0 (80% retention + 20% speed)
+  baseline:
+    method: GET
+    path: /baseline
+    description: Run greedy baseline agent on all 3 tasks
+
+tasks:
+  - id: easy
+    scenario: rural_support
+    max_steps: 70
+  - id: medium
+    scenario: budget_crisis
+    max_steps: 50
+  - id: hard
+    scenario: monsoon_emergency
+    max_steps: 60
