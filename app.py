@@ -306,133 +306,161 @@ async def dashboard():
 <title>School Dropout Prevention Agent</title>
 <style>
   :root {
-    --bg: #0f1117; --panel: #1a1d2e; --border: #2e3250;
-    --text: #e2e8f0; --muted: #8892b0;
+    --bg: #0b0d16; --panel: #131625; --border: #252847;
+    --text: #e2e8f0; --muted: #7a85a3;
     --critical: #ff4757; --high: #ff6b35; --moderate: #ffa502;
-    --low: #2ed573; --none: #1e3a5f; --resource: #00d2d3;
-    --blocked: #2d2d2d; --officer: #a29bfe; --empty: #161929;
+    --low: #2ed573; --resource: #00d2d3;
+    --blocked: #1e1e1e; --officer: #a29bfe; --empty: #0e1020;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
 
+  /* HEADER */
   header {
-    background: linear-gradient(135deg, #1a1d2e 0%, #0f1117 100%);
+    background: linear-gradient(90deg, #1a1d2e 0%, #131625 100%);
     border-bottom: 1px solid var(--border);
-    padding: 16px 24px;
-    display: flex; align-items: center; gap: 12px;
+    padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
   }
-  header h1 { font-size: 1.3rem; font-weight: 700; }
-  header p  { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
-  .badge { background: #ff4757; color: #fff; font-size: 0.65rem; padding: 2px 8px; border-radius: 20px; font-weight: 700; letter-spacing: 0.05em; }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 1.15rem; font-weight: 700; }
+  header p  { font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+  .badge { color: #fff; font-size: 0.65rem; padding: 3px 10px; border-radius: 20px; font-weight: 700; letter-spacing: 0.06em; transition: background 0.3s; }
+  .header-score { display: flex; align-items: center; gap: 20px; }
+  .hscore { text-align: center; }
+  .hscore-val { font-size: 1.4rem; font-weight: 800; background: linear-gradient(135deg, #a29bfe, #2ed573); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1; }
+  .hscore-lbl { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 
-  .layout { display: grid; grid-template-columns: 260px 1fr 280px; gap: 16px; padding: 16px; height: calc(100vh - 70px); }
+  /* LAYOUT */
+  .layout { display: grid; grid-template-columns: 240px 1fr 290px; gap: 12px; padding: 12px; flex: 1; min-height: 0; }
+
+  /* CARDS */
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .card h3 { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 8px; }
 
   /* LEFT PANEL */
-  .left-panel { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .left-panel { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-  .card h3 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 10px; }
-
-  select, button {
-    width: 100%; padding: 9px 12px; border-radius: 8px; font-size: 0.85rem;
-    border: 1px solid var(--border); background: #232640; color: var(--text); cursor: pointer;
+  select {
+    width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 0.82rem;
+    border: 1px solid var(--border); background: #1a1d2e; color: var(--text); cursor: pointer; margin-bottom: 8px;
   }
-  select { margin-bottom: 8px; }
-  button { font-weight: 600; transition: all 0.2s; }
-  .btn-primary { background: linear-gradient(135deg, #6c63ff, #a29bfe); border: none; color: #fff; margin-bottom: 6px; }
+  .btn-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  button {
+    flex: 1; padding: 8px 6px; border-radius: 7px; font-size: 0.8rem; font-weight: 600;
+    border: none; cursor: pointer; transition: all 0.18s;
+  }
+  .btn-primary { background: linear-gradient(135deg, #6c63ff, #a29bfe); color: #fff; width: 100%; margin-bottom: 6px; padding: 9px; }
   .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
-  .btn-success { background: linear-gradient(135deg, #00b894, #00d2d3); border: none; color: #fff; margin-bottom: 6px; }
-  .btn-success:hover { opacity: 0.85; }
-  .btn-danger  { background: linear-gradient(135deg, #d63031, #ff4757); border: none; color: #fff; }
-  .btn-danger:hover  { opacity: 0.85; }
-  button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-
-  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--border); }
-  .stat-row:last-child { border-bottom: none; }
-  .stat-label { font-size: 0.78rem; color: var(--muted); }
-  .stat-value { font-size: 0.9rem; font-weight: 700; }
-  .stat-value.good  { color: #2ed573; }
-  .stat-value.warn  { color: #ffa502; }
-  .stat-value.bad   { color: #ff4757; }
-
-  .progress-bar { background: var(--border); border-radius: 99px; height: 8px; margin-top: 8px; overflow: hidden; }
-  .progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #6c63ff, #2ed573); transition: width 0.5s ease; }
-
-  .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .inv-item { background: #232640; border-radius: 8px; padding: 8px; text-align: center; }
-  .inv-item .inv-count { font-size: 1.1rem; font-weight: 700; color: #a29bfe; }
-  .inv-item .inv-name  { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
-
-  .speed-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-  .speed-row label { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+  .btn-step    { background: linear-gradient(135deg, #00b894, #00d2d3); color: #fff; }
+  .btn-auto    { background: linear-gradient(135deg, #00b894, #00d2d3); color: #fff; }
+  .btn-stop    { background: linear-gradient(135deg, #d63031, #ff4757); color: #fff; }
+  button:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+  .speed-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .speed-row label { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
   input[type=range] { flex: 1; accent-color: #6c63ff; }
 
-  /* GRID */
-  .center-panel { display: flex; flex-direction: column; gap: 10px; }
-  .grid-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
-  #grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; width: 100%; max-width: 560px; aspect-ratio: 1; }
+  /* STATS */
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-label { font-size: 0.75rem; color: var(--muted); }
+  .stat-value { font-size: 0.88rem; font-weight: 700; }
+  .good { color: #2ed573; } .warn { color: #ffa502; } .bad { color: #ff4757; }
+
+  .prog-wrap { margin-top: 6px; }
+  .prog-label { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--muted); margin-bottom: 3px; }
+  .progress-bar { background: var(--border); border-radius: 99px; height: 6px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+  .fill-retention { background: linear-gradient(90deg, #6c63ff, #2ed573); }
+  .fill-steps     { background: linear-gradient(90deg, #ffa502, #ff4757); }
+
+  /* INVENTORY */
+  .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .inv-item { background: #1a1d2e; border-radius: 7px; padding: 7px 6px; text-align: center; border: 1px solid var(--border); }
+  .inv-count { font-size: 1rem; font-weight: 700; color: #a29bfe; }
+  .inv-name  { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; margin-top: 1px; }
+  .inv-low   { border-color: #ff4757 !important; }
+
+  /* CENTER PANEL */
+  .center-panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .grid-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  #grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; width: min(100%, 56vh); aspect-ratio: 1; }
   .cell {
-    border-radius: 6px; position: relative; cursor: default;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 0.55rem; font-weight: 700; text-align: center;
-    transition: transform 0.15s, box-shadow 0.15s;
-    padding: 2px; line-height: 1.2;
+    border-radius: 5px; position: relative; cursor: default;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 0.5rem; font-weight: 700; text-align: center;
+    transition: transform 0.12s, box-shadow 0.12s;
+    overflow: hidden; line-height: 1.1;
   }
-  .cell:hover { transform: scale(1.15); z-index: 10; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+  .cell:hover { transform: scale(1.18); z-index: 10; box-shadow: 0 6px 24px rgba(0,0,0,0.6); }
+  .cell-icon { font-size: 0.9rem; line-height: 1; }
+  .cell-name { font-size: 0.42rem; font-weight: 700; letter-spacing: 0.02em; margin-top: 1px; opacity: 0.9; }
   .cell.empty    { background: var(--empty); }
-  .cell.blocked  { background: var(--blocked); }
-  .cell.resource { background: #003d3e; border: 2px solid var(--resource); color: var(--resource); }
-  .cell.school-critical { background: #3d0a0a; border: 2px solid var(--critical); color: var(--critical); }
-  .cell.school-high     { background: #3d1a00; border: 2px solid var(--high);     color: var(--high); }
-  .cell.school-moderate { background: #3d2e00; border: 2px solid var(--moderate); color: var(--moderate); }
-  .cell.school-low      { background: #0a2e16; border: 2px solid var(--low);      color: var(--low); }
-  .cell.school-none     { background: #0d2040; border: 2px solid #2ed573;          color: #2ed573; }
-  .cell.officer-here { box-shadow: 0 0 0 3px var(--officer), 0 0 20px var(--officer); }
-  .officer-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--officer); box-shadow: 0 0 6px var(--officer); }
+  .cell.blocked  { background: #191919; border: 1px solid #2a2a2a; }
+  .cell.resource { background: #002a2b; border: 2px solid var(--resource); color: var(--resource); }
+  .cell.school-critical { background: #2e0608; border: 2px solid var(--critical); color: var(--critical); }
+  .cell.school-high     { background: #2e1200; border: 2px solid var(--high);     color: var(--high); }
+  .cell.school-moderate { background: #2e2200; border: 2px solid var(--moderate); color: var(--moderate); }
+  .cell.school-low      { background: #07280f; border: 2px solid var(--low);      color: var(--low); }
+  .cell.school-none     { background: #071a30; border: 2px solid #2ed573;          color: #2ed573; }
+  .cell.officer-here { box-shadow: 0 0 0 3px var(--officer), 0 0 16px var(--officer); }
+  .officer-pip { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--officer); box-shadow: 0 0 5px var(--officer); }
 
   /* LEGEND */
-  .legend { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
-  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.7rem; color: var(--muted); }
-  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; justify-content: center; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 0.68rem; color: var(--muted); }
+  .legend-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
 
   /* RIGHT PANEL */
-  .right-panel { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-
-  #log {
-    flex: 1; overflow-y: auto; font-size: 0.72rem; font-family: monospace;
-    background: #0a0c15; border-radius: 8px; padding: 10px;
-    display: flex; flex-direction: column; gap: 4px;
-    max-height: 320px;
-  }
-  .log-entry { padding: 4px 6px; border-radius: 4px; border-left: 3px solid; }
-  .log-entry.info    { border-color: #6c63ff; color: #c9d1e0; }
-  .log-entry.success { border-color: #2ed573; color: #2ed573; }
-  .log-entry.warn    { border-color: #ffa502; color: #ffa502; }
-  .log-entry.error   { border-color: #ff4757; color: #ff4757; }
-  .log-entry.step    { border-color: #2d3561; color: #8892b0; }
-
-  .school-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
-  .school-item { padding: 8px 10px; border-radius: 8px; border-left: 4px solid; background: #12152a; }
+  .right-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .school-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; flex: 1; }
+  .school-item { padding: 7px 9px; border-radius: 7px; border-left: 3px solid; background: #0e1120; flex-shrink: 0; }
   .school-item.critical { border-color: var(--critical); }
   .school-item.high     { border-color: var(--high); }
   .school-item.moderate { border-color: var(--moderate); }
   .school-item.low      { border-color: var(--low); }
-  .school-item.none     { border-color: #2ed573; opacity: 0.5; }
-  .school-name { font-size: 0.78rem; font-weight: 600; }
-  .school-meta { font-size: 0.65rem; color: var(--muted); margin-top: 2px; }
-  .risk-tag { display: inline-block; font-size: 0.6rem; padding: 1px 6px; border-radius: 20px; font-weight: 700; text-transform: uppercase; margin-left: 6px; }
+  .school-item.none     { border-color: #2ed573; opacity: 0.45; }
+  .school-name  { font-size: 0.78rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+  .school-meta  { font-size: 0.63rem; color: var(--muted); margin-top: 2px; }
+  .school-pbar  { margin-top: 4px; }
+  .risk-tag { font-size: 0.56rem; padding: 1px 5px; border-radius: 20px; font-weight: 700; text-transform: uppercase; flex-shrink: 0; }
   .risk-tag.critical { background: #ff4757; color: #fff; }
   .risk-tag.high     { background: #ff6b35; color: #fff; }
   .risk-tag.moderate { background: #ffa502; color: #000; }
   .risk-tag.low      { background: #2ed573; color: #000; }
   .risk-tag.none     { background: #1e3a5f; color: #7ec8e3; }
 
-  .pulse { animation: pulse 1.2s infinite; }
-  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  /* LOG */
+  #log {
+    flex: 1; overflow-y: auto; font-size: 0.76rem; font-family: 'Consolas', monospace;
+    background: #07080f; border-radius: 7px; padding: 8px;
+    display: flex; flex-direction: column; gap: 3px; min-height: 120px;
+  }
+  .log-entry { padding: 3px 6px; border-radius: 3px; border-left: 3px solid; line-height: 1.4; }
+  .log-entry.info    { border-color: #6c63ff; color: #b0bbd4; }
+  .log-entry.success { border-color: #2ed573; color: #2ed573; }
+  .log-entry.warn    { border-color: #ffa502; color: #ffa502; }
+  .log-entry.error   { border-color: #ff4757; color: #ff4757; }
+  .log-entry.step    { border-color: #252847; color: #606880; }
 
-  .score-big { text-align: center; padding: 16px 0 8px; }
-  .score-big .score-num { font-size: 2.8rem; font-weight: 800; background: linear-gradient(135deg, #6c63ff, #2ed573); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .score-big .score-label { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  /* TOAST */
+  #toast {
+    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    background: #131625; border: 2px solid; border-radius: 16px; padding: 28px 40px;
+    text-align: center; z-index: 100; box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    animation: popIn 0.3s ease;
+  }
+  #toast.success-toast { border-color: #2ed573; }
+  #toast.fail-toast    { border-color: #ffa502; }
+  @keyframes popIn { from { transform: translate(-50%,-50%) scale(0.85); opacity:0; } to { transform: translate(-50%,-50%) scale(1); opacity:1; } }
+  #toast .toast-icon  { font-size: 2.5rem; }
+  #toast .toast-title { font-size: 1.3rem; font-weight: 800; margin: 8px 0 4px; }
+  #toast .toast-sub   { font-size: 0.85rem; color: var(--muted); }
+  #toast .toast-score { font-size: 2rem; font-weight: 800; margin: 10px 0; }
+  #toast button { background: var(--border); color: var(--text); padding: 8px 20px; border-radius: 8px; font-size: 0.85rem; margin-top: 12px; width: auto; flex: none; }
+
+  .pulse { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
 
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -441,13 +469,39 @@ async def dashboard():
 </head>
 <body>
 
+<!-- HEADER -->
 <header>
-  <div>
-    <h1>🎓 School Dropout Prevention Agent</h1>
-    <p>AI Education Officer delivering interventions across a district grid</p>
+  <div class="header-left">
+    <div>
+      <h1>🎓 School Dropout Prevention Agent</h1>
+      <p>AI Education Officer · district grid · 15M children at risk in India</p>
+    </div>
   </div>
-  <span class="badge" id="status-badge">IDLE</span>
+  <div class="header-score">
+    <div class="hscore">
+      <div class="hscore-val" id="h-score">—</div>
+      <div class="hscore-lbl">Score</div>
+    </div>
+    <div class="hscore">
+      <div class="hscore-val" id="h-retention" style="font-size:1rem">—</div>
+      <div class="hscore-lbl">Retention</div>
+    </div>
+    <div class="hscore">
+      <div class="hscore-val" id="h-officer" style="font-size:1rem;color:#a29bfe;-webkit-text-fill-color:#a29bfe">—</div>
+      <div class="hscore-lbl">Officer Pos</div>
+    </div>
+    <span class="badge" id="status-badge" style="background:#555">IDLE</span>
+  </div>
 </header>
+
+<!-- MISSION COMPLETE TOAST -->
+<div id="toast">
+  <div class="toast-icon" id="toast-icon">🎉</div>
+  <div class="toast-title" id="toast-title">Mission Complete</div>
+  <div class="toast-sub" id="toast-sub"></div>
+  <div class="toast-score" id="toast-score"></div>
+  <button onclick="document.getElementById('toast').style.display='none'">Continue</button>
+</div>
 
 <div class="layout">
 
@@ -461,9 +515,11 @@ async def dashboard():
         <option value="rural_support">🌾 Rural Support (Easy)</option>
         <option value="monsoon_emergency">🌊 Monsoon Emergency (Hard)</option>
       </select>
-      <button class="btn-primary" id="btn-reset" onclick="resetEnv()">▶ Start / Reset</button>
-      <button class="btn-success" id="btn-step" onclick="stepOnce()" disabled>⏭ Step Once</button>
-      <button class="btn-success" id="btn-auto" onclick="toggleAuto()" disabled>⚡ Auto Play</button>
+      <button class="btn-primary" onclick="resetEnv()">▶ Start / Reset</button>
+      <div class="btn-row">
+        <button class="btn-step" id="btn-step" onclick="stepOnce()" disabled>⏭ Step</button>
+        <button class="btn-auto" id="btn-auto" onclick="toggleAuto()" disabled>⚡ Auto</button>
+      </div>
       <div class="speed-row">
         <label>Speed</label>
         <input type="range" id="speed-slider" min="100" max="1500" value="700" step="100">
@@ -476,11 +532,19 @@ async def dashboard():
         <span class="stat-label">Step</span>
         <span class="stat-value" id="s-step">—</span>
       </div>
-      <div class="stat-row">
-        <span class="stat-label">Retention</span>
-        <span class="stat-value good" id="s-retention">—</span>
+      <div class="prog-wrap">
+        <div class="prog-label"><span>Steps used</span><span id="step-pct">0%</span></div>
+        <div class="progress-bar"><div class="progress-fill fill-steps" id="step-bar" style="width:0%"></div></div>
       </div>
-      <div class="stat-row">
+      <div class="stat-row" style="margin-top:8px">
+        <span class="stat-label">Retention</span>
+        <span class="stat-value" id="s-retention">—</span>
+      </div>
+      <div class="prog-wrap">
+        <div class="prog-label"><span>Students retained</span><span id="ret-pct">0%</span></div>
+        <div class="progress-bar"><div class="progress-fill fill-retention" id="retention-bar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-row" style="margin-top:8px">
         <span class="stat-label">Retained</span>
         <span class="stat-value good" id="s-retained">—</span>
       </div>
@@ -492,24 +556,15 @@ async def dashboard():
         <span class="stat-label">Critical Schools</span>
         <span class="stat-value bad pulse" id="s-critical">—</span>
       </div>
-      <div class="progress-bar"><div class="progress-fill" id="retention-bar" style="width:0%"></div></div>
-    </div>
-
-    <div class="card">
-      <h3>Score</h3>
-      <div class="score-big">
-        <div class="score-num" id="score-num">—</div>
-        <div class="score-label">80% retention + 20% speed</div>
-      </div>
     </div>
 
     <div class="card">
       <h3>Officer Inventory</h3>
       <div class="inv-grid">
-        <div class="inv-item"><div class="inv-count" id="inv-scholarship">—</div><div class="inv-name">📚 Scholarship</div></div>
-        <div class="inv-item"><div class="inv-count" id="inv-teacher">—</div><div class="inv-name">👩‍🏫 Teacher</div></div>
-        <div class="inv-item"><div class="inv-count" id="inv-counselor">—</div><div class="inv-name">🧠 Counselor</div></div>
-        <div class="inv-item"><div class="inv-count" id="inv-device">—</div><div class="inv-name">💻 Device</div></div>
+        <div class="inv-item" id="inv-box-scholarship"><div class="inv-count" id="inv-scholarship">—</div><div class="inv-name">📚 Scholarship</div></div>
+        <div class="inv-item" id="inv-box-teacher"><div class="inv-count" id="inv-teacher">—</div><div class="inv-name">👩‍🏫 Teacher</div></div>
+        <div class="inv-item" id="inv-box-counselor"><div class="inv-count" id="inv-counselor">—</div><div class="inv-name">🧠 Counselor</div></div>
+        <div class="inv-item" id="inv-box-device"><div class="inv-count" id="inv-device">—</div><div class="inv-name">💻 Device</div></div>
       </div>
     </div>
 
@@ -524,20 +579,20 @@ async def dashboard():
       <div class="legend-item"><div class="legend-dot" style="background:#ff4757"></div>Critical</div>
       <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>High</div>
       <div class="legend-item"><div class="legend-dot" style="background:#ffa502"></div>Moderate</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#2ed573"></div>Low / Safe</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#00d2d3"></div>Resource Center</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#2d2d2d"></div>Blocked</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#a29bfe; border-radius:50%"></div>Officer</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#2ed573"></div>Low/Safe</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#00d2d3"></div>Resource</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1e1e1e;border:1px solid #444"></div>Blocked</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#a29bfe;border-radius:50%"></div>Officer</div>
     </div>
   </div>
 
   <!-- RIGHT PANEL -->
   <div class="right-panel">
 
-    <div class="card" style="flex:0 0 auto">
+    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
       <h3>At-Risk Schools</h3>
       <div class="school-list" id="school-list">
-        <div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:20px">Press Start to begin</div>
+        <div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:24px 0">Press Start to begin</div>
       </div>
     </div>
 
@@ -557,255 +612,219 @@ let isRunning = false;
 let episodeDone = false;
 let lastObs = null;
 
-// ── Greedy action logic (mirrors Python) ──────────────────────
+// ── Greedy action (mirrors Python) ───────────────────────────
 function greedyAction(obs) {
   const officer = obs.officer;
   const cur = obs.zones.find(z => z.zone_id === officer.current_zone_id);
-
-  // Intervene if at school with needs
   if (cur && cur.zone_type === 'school') {
     for (const [item, needed] of Object.entries(cur.needs)) {
-      const given = cur.interventions_given[item] || 0;
-      const left  = needed - given;
+      const left = needed - (cur.interventions_given[item] || 0);
       const avail = officer.inventory[item] || 0;
-      if (left > 0 && avail > 0) {
+      if (left > 0 && avail > 0)
         return { action_type:'intervene', target_zone_id: cur.zone_id, intervention_type: item, quantity: Math.min(left, avail, 50) };
-      }
     }
   }
-
   const totalInv = Object.values(officer.inventory).reduce((a,b)=>a+b,0);
   const totalCap = totalInv + officer.capacity_remaining;
   const low = totalCap > 0 && (totalInv / totalCap < 0.25);
-
   if (cur && cur.zone_type === 'resource_center' && low) return { action_type:'restock' };
-
   if (low && obs.accessible_resource_centers.length > 0) {
-    const target = closest(obs.accessible_resource_centers, officer.x, officer.y);
-    const [tx, ty] = coordsOf(target);
+    const [tx,ty] = coordsOf(closest(obs.accessible_resource_centers, officer.x, officer.y));
     return { action_type:'move', direction: bfsDir(obs, officer.x, officer.y, tx, ty) };
   }
-
   for (const level of ['critical','high','moderate','low']) {
     const targets = obs.zones.filter(z => z.zone_type==='school' && z.risk_level===level && z.is_accessible);
-    if (targets.length > 0) {
+    if (targets.length) {
       const best = targets.reduce((a,b) => dist(officer.x,officer.y,a.x,a.y) <= dist(officer.x,officer.y,b.x,b.y) ? a : b);
       return { action_type:'move', direction: bfsDir(obs, officer.x, officer.y, best.x, best.y) };
     }
   }
   return { action_type:'wait' };
 }
-
 function dist(x1,y1,x2,y2) { return Math.abs(x1-x2)+Math.abs(y1-y2); }
 function coordsOf(zid) { const p=zid.split('_'); return [parseInt(p[1]),parseInt(p[2])]; }
-function closest(ids, ox, oy) { return ids.reduce((a,b) => { const [ax,ay]=coordsOf(a),[bx,by]=coordsOf(b); return dist(ox,oy,ax,ay)<=dist(ox,oy,bx,by)?a:b; }); }
-
-function bfsDir(obs, fx, fy, tx, ty) {
+function closest(ids,ox,oy) { return ids.reduce((a,b)=>{ const [ax,ay]=coordsOf(a),[bx,by]=coordsOf(b); return dist(ox,oy,ax,ay)<=dist(ox,oy,bx,by)?a:b; }); }
+function bfsDir(obs,fx,fy,tx,ty) {
   const passable = new Set(obs.zones.filter(z=>z.is_accessible).map(z=>`${z.x},${z.y}`));
   passable.add(`${fx},${fy}`);
-  const moves = [[0,-1,'north'],[0,1,'south'],[1,0,'east'],[-1,0,'west']];
-  const queue = [[fx,fy,null]];
-  const seen  = new Set([`${fx},${fy}`]);
-  while (queue.length) {
-    const [x,y,first] = queue.shift();
-    if (x===tx && y===ty) return first || 'north';
-    for (const [dx,dy,d] of moves) {
-      const nx=x+dx, ny=y+dy, key=`${nx},${ny}`;
-      if (!seen.has(key) && passable.has(key)) { seen.add(key); queue.push([nx,ny,first||d]); }
+  const moves=[[0,-1,'north'],[0,1,'south'],[1,0,'east'],[-1,0,'west']];
+  const q=[[fx,fy,null]], seen=new Set([`${fx},${fy}`]);
+  while(q.length){
+    const [x,y,first]=q.shift();
+    if(x===tx&&y===ty) return first||'north';
+    for(const [dx,dy,d] of moves){
+      const nx=x+dx,ny=y+dy,k=`${nx},${ny}`;
+      if(!seen.has(k)&&passable.has(k)){seen.add(k);q.push([nx,ny,first||d]);}
     }
   }
-  const dx=tx-fx, dy=ty-fy;
-  if (Math.abs(dx)>=Math.abs(dy)) return dx>0?'east':'west';
-  return dy>0?'south':'north';
+  const dx=tx-fx,dy=ty-fy;
+  return Math.abs(dx)>=Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north');
 }
 
-// ── API calls ─────────────────────────────────────────────────
+// ── API ───────────────────────────────────────────────────────
 async function resetEnv() {
-  stopAuto();
-  episodeDone = false;
+  stopAuto(); episodeDone = false;
+  document.getElementById('toast').style.display = 'none';
   const scenario = document.getElementById('scenario-select').value;
-  setBadge('LOADING', '#ffa502');
-  addLog('info', `Starting scenario: ${scenario}...`);
+  setBadge('LOADING','#ffa502');
+  addLog('info', `Starting: ${scenario}...`);
   try {
-    const r = await fetch('/reset', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({scenario}) });
-    const obs = await r.json();
-    lastObs = obs;
-    isRunning = true;
+    const r = await fetch('/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario})});
+    const obs = await r.json(); lastObs = obs; isRunning = true;
     document.getElementById('btn-step').disabled = false;
     document.getElementById('btn-auto').disabled = false;
-    setBadge('RUNNING', '#2ed573');
-    addLog('success', `Mission started! Scenario: ${obs.scenario_name}`);
-    renderAll(obs);
-  } catch(e) {
-    addLog('error', 'Reset failed: ' + e.message);
-    setBadge('ERROR', '#ff4757');
-  }
+    setBadge('RUNNING','#2ed573');
+    addLog('success', `Mission started — ${obs.scenario_name}`);
+    renderAll(obs); updateHeaderScore(0);
+  } catch(e) { addLog('error','Reset failed: '+e.message); setBadge('ERROR','#ff4757'); }
 }
 
 async function stepOnce() {
   if (!isRunning || episodeDone) return;
   const action = greedyAction(lastObs);
   try {
-    const r = await fetch('/step', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action}) });
-    const data = await r.json();
-    lastObs = data.observation;
-    const result = data.observation.last_action_result;
-    const reward = data.reward;
-    const aType  = action.action_type;
-
-    if (aType === 'intervene') addLog('success', `[${data.observation.step_number}] ${result}`);
-    else if (aType === 'move') addLog('step', `[${data.observation.step_number}] ${result}`);
-    else if (aType === 'restock') addLog('info', `[${data.observation.step_number}] ${result}`);
-    else addLog('warn', `[${data.observation.step_number}] Waited — penalty applied`);
-
+    const r = await fetch('/step',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
+    const data = await r.json(); lastObs = data.observation;
+    const aType = action.action_type, result = data.observation.last_action_result;
+    if (aType==='intervene')     addLog('success',`[${data.observation.step_number}] ${result}`);
+    else if (aType==='move')     addLog('step',   `[${data.observation.step_number}] ${result}`);
+    else if (aType==='restock')  addLog('info',   `[${data.observation.step_number}] ${result}`);
+    else                         addLog('warn',   `[${data.observation.step_number}] Waited — penalty!`);
     renderAll(data.observation);
-
     if (data.done) {
-      episodeDone = true;
-      stopAuto();
-      const msg = data.observation.mission_success
-        ? '🎉 MISSION SUCCESS — 90%+ students retained!'
-        : `Mission ended after ${data.observation.step_number} steps`;
-      addLog(data.observation.mission_success ? 'success' : 'warn', msg);
-      setBadge(data.observation.mission_success ? 'SUCCESS' : 'DONE', data.observation.mission_success ? '#2ed573' : '#ffa502');
-      await updateScore();
+      episodeDone = true; stopAuto();
+      const gr = await (await fetch('/grader')).json();
+      updateHeaderScore(gr.score);
+      showToast(data.observation.mission_success, gr);
+      setBadge(data.observation.mission_success?'SUCCESS':'DONE', data.observation.mission_success?'#2ed573':'#ffa502');
     }
-  } catch(e) {
-    addLog('error', 'Step failed: ' + e.message);
-  }
+  } catch(e) { addLog('error','Step failed: '+e.message); }
 }
 
-async function updateScore() {
-  const r = await fetch('/grader');
-  const d = await r.json();
-  document.getElementById('score-num').textContent = d.score.toFixed(3);
+function updateHeaderScore(score) {
+  document.getElementById('h-score').textContent = typeof score==='number' ? score.toFixed(3) : '—';
+}
+
+function showToast(success, gr) {
+  const t = document.getElementById('toast');
+  t.className = success ? 'success-toast' : 'fail-toast';
+  document.getElementById('toast-icon').textContent  = success ? '🎉' : '⏱️';
+  document.getElementById('toast-title').textContent = success ? 'Mission Success!' : 'Mission Complete';
+  document.getElementById('toast-sub').textContent   = success
+    ? `${gr.students_retained.toLocaleString()} students retained · ${gr.steps_used} steps`
+    : `${gr.coverage_percent}% retention · ${gr.students_dropped_out} dropped out`;
+  const scoreEl = document.getElementById('toast-score');
+  scoreEl.textContent = gr.score.toFixed(3);
+  scoreEl.style.color = success ? '#2ed573' : '#ffa502';
+  t.style.display = 'block';
 }
 
 function toggleAuto() {
   if (autoInterval) { stopAuto(); return; }
   const btn = document.getElementById('btn-auto');
-  btn.textContent = '⏹ Stop';
-  btn.className = 'btn-danger';
-  const delay = () => 1600 - parseInt(document.getElementById('speed-slider').value);
-  autoInterval = setInterval(() => {
+  btn.textContent = '⏹ Stop'; btn.className = 'btn-stop';
+  const delay = () => Math.max(50, 1600 - parseInt(document.getElementById('speed-slider').value));
+  function tick() {
     if (episodeDone) { stopAuto(); return; }
     stepOnce();
-  }, delay());
-  // Re-read speed every tick
-  const watcher = setInterval(() => {
-    if (!autoInterval) { clearInterval(watcher); return; }
-    clearInterval(autoInterval);
-    if (!episodeDone) {
-      autoInterval = setInterval(() => { if (episodeDone) { stopAuto(); return; } stepOnce(); }, delay());
-    }
-  }, 500);
+    autoInterval = setTimeout(tick, delay());
+  }
+  autoInterval = setTimeout(tick, delay());
 }
-
 function stopAuto() {
-  if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+  if (autoInterval) { clearTimeout(autoInterval); autoInterval = null; }
   const btn = document.getElementById('btn-auto');
-  btn.textContent = '⚡ Auto Play';
-  btn.className = 'btn-success';
+  btn.textContent = '⚡ Auto'; btn.className = 'btn-auto';
 }
 
-// ── Rendering ─────────────────────────────────────────────────
+// ── Render ────────────────────────────────────────────────────
 function renderAll(obs) {
-  renderGrid(obs);
-  renderStats(obs);
-  renderInventory(obs);
-  renderSchools(obs);
+  renderGrid(obs); renderStats(obs); renderInventory(obs); renderSchools(obs);
+  document.getElementById('h-retention').textContent = obs.coverage_percent.toFixed(1) + '%';
+  document.getElementById('h-officer').textContent   = `(${obs.officer.x},${obs.officer.y})`;
 }
 
 function renderGrid(obs) {
-  const grid = document.getElementById('grid');
-  grid.innerHTML = '';
-  const ox = obs.officer.x, oy = obs.officer.y;
-  for (let y = 0; y < 10; y++) {
-    for (let x = 0; x < 10; x++) {
-      const z = obs.zones.find(z => z.x===x && z.y===y);
-      const cell = document.createElement('div');
-      cell.className = 'cell';
-      let label = '';
-      if (!z || z.zone_type === 'empty') {
-        cell.classList.add('empty');
-      } else if (z.zone_type === 'blocked') {
-        cell.classList.add('blocked'); label = '🚫';
-      } else if (z.zone_type === 'resource_center') {
-        cell.classList.add('resource'); label = '🏪';
-      } else if (z.zone_type === 'school') {
-        cell.classList.add(`school-${z.risk_level}`);
-        label = z.risk_level === 'critical' ? '🔴' : z.risk_level === 'high' ? '🟠' : z.risk_level === 'moderate' ? '🟡' : z.risk_level === 'none' ? '✅' : '🟢';
-        const short = z.school_name.split(' ').map(w=>w[0]).join('').slice(0,3);
-        label += `<br>${short}`;
-      }
-      cell.innerHTML = label;
-      if (x === ox && y === oy) {
-        cell.classList.add('officer-here');
-        cell.innerHTML += '<div class="officer-dot"></div>';
-      }
-      const tooltip = z ? `(${x},${y}) ${z.zone_type}${z.school_name ? ' — ' + z.school_name : ''}${z.risk_level && z.risk_level !== 'none' ? ' [' + z.risk_level + ']' : ''}` : `(${x},${y}) empty`;
-      cell.title = tooltip;
-      grid.appendChild(cell);
+  const grid = document.getElementById('grid'); grid.innerHTML = '';
+  const ox=obs.officer.x, oy=obs.officer.y;
+  for (let y=0;y<10;y++) for (let x=0;x<10;x++) {
+    const z = obs.zones.find(z=>z.x===x&&z.y===y);
+    const cell = document.createElement('div'); cell.className='cell';
+    let icon='', name='';
+    if (!z||z.zone_type==='empty') {
+      cell.classList.add('empty');
+    } else if (z.zone_type==='blocked') {
+      cell.classList.add('blocked'); icon='⛔';
+    } else if (z.zone_type==='resource_center') {
+      cell.classList.add('resource'); icon='🏪'; name='DEPOT';
+    } else if (z.zone_type==='school') {
+      cell.classList.add(`school-${z.risk_level}`);
+      const icons={critical:'🔴',high:'🟠',moderate:'🟡',low:'🟢',none:'✅'};
+      icon = icons[z.risk_level]||'🏫';
+      name = z.school_name.split(' ').map(w=>w[0]).join('').slice(0,4);
     }
+    cell.innerHTML = `<span class="cell-icon">${icon}</span><span class="cell-name">${name}</span>`;
+    if (x===ox&&y===oy) { cell.classList.add('officer-here'); cell.innerHTML+='<div class="officer-pip"></div>'; }
+    cell.title = z ? `(${x},${y}) ${z.zone_type}${z.school_name?' — '+z.school_name:''}${z.risk_level&&z.risk_level!=='none'?' ['+z.risk_level+']':''}` : `(${x},${y}) empty`;
+    grid.appendChild(cell);
   }
 }
 
 function renderStats(obs) {
-  const pct = obs.coverage_percent;
+  const pct=obs.coverage_percent, stepPct=Math.round(obs.step_number/obs.max_steps*100);
   document.getElementById('s-step').textContent      = `${obs.step_number} / ${obs.max_steps}`;
   document.getElementById('s-retention').textContent = `${pct.toFixed(1)}%`;
   document.getElementById('s-retained').textContent  = obs.students_retained.toLocaleString();
   document.getElementById('s-dropped').textContent   = obs.students_dropped_out.toLocaleString();
-  const critCount = obs.zones.filter(z=>z.zone_type==='school'&&z.risk_level==='critical').length;
-  document.getElementById('s-critical').textContent  = critCount;
+  const crit = obs.zones.filter(z=>z.zone_type==='school'&&z.risk_level==='critical').length;
+  document.getElementById('s-critical').textContent  = crit;
   document.getElementById('retention-bar').style.width = `${pct}%`;
+  document.getElementById('step-bar').style.width       = `${stepPct}%`;
+  document.getElementById('ret-pct').textContent  = pct.toFixed(1)+'%';
+  document.getElementById('step-pct').textContent = stepPct+'%';
   const retEl = document.getElementById('s-retention');
-  retEl.className = 'stat-value ' + (pct >= 70 ? 'good' : pct >= 40 ? 'warn' : 'bad');
+  retEl.className = 'stat-value '+(pct>=70?'good':pct>=40?'warn':'bad');
 }
 
 function renderInventory(obs) {
-  const inv = obs.officer.inventory;
-  document.getElementById('inv-scholarship').textContent = inv.scholarship ?? 0;
-  document.getElementById('inv-teacher').textContent     = inv.teacher     ?? 0;
-  document.getElementById('inv-counselor').textContent   = inv.counselor   ?? 0;
-  document.getElementById('inv-device').textContent      = inv.device      ?? 0;
+  const inv=obs.officer.inventory, cap=obs.officer.capacity_remaining;
+  const total=Object.values(inv).reduce((a,b)=>a+b,0)+cap;
+  for (const [k,v] of Object.entries(inv)) {
+    document.getElementById(`inv-${k}`).textContent = v;
+    const box=document.getElementById(`inv-box-${k}`);
+    box.classList.toggle('inv-low', v < 20);
+  }
 }
 
 function renderSchools(obs) {
-  const list = document.getElementById('school-list');
-  const schools = obs.zones
-    .filter(z => z.zone_type === 'school')
-    .sort((a,b) => {
-      const order = {critical:0,high:1,moderate:2,low:3,none:4};
-      return (order[a.risk_level]??9) - (order[b.risk_level]??9);
-    });
-  list.innerHTML = schools.map(z => {
-    const remaining = Object.entries(z.needs)
-      .map(([k,v]) => `${k}: ${v - (z.interventions_given[k]||0)}`)
-      .filter(s => !s.endsWith(': 0'))
-      .join(', ') || 'Fully served ✅';
+  const list=document.getElementById('school-list');
+  const schools=obs.zones.filter(z=>z.zone_type==='school')
+    .sort((a,b)=>({critical:0,high:1,moderate:2,low:3,none:4}[a.risk_level]??9)-({critical:0,high:1,moderate:2,low:3,none:4}[b.risk_level]??9));
+  list.innerHTML=schools.map(z=>{
+    const total=Object.values(z.needs).reduce((a,b)=>a+b,0);
+    const given=Object.entries(z.needs).reduce((a,[k,v])=>a+(z.interventions_given[k]||0),0);
+    const pct=total>0?Math.round(given/total*100):100;
+    const remaining=Object.entries(z.needs).filter(([k,v])=>v-(z.interventions_given[k]||0)>0)
+      .map(([k,v])=>`${k}:${v-(z.interventions_given[k]||0)}`).join(' · ')||'Served ✅';
+    const barColor={critical:'#ff4757',high:'#ff6b35',moderate:'#ffa502',low:'#2ed573',none:'#2ed573'}[z.risk_level]||'#2ed573';
     return `<div class="school-item ${z.risk_level}">
-      <div class="school-name">${z.school_name || z.zone_id} <span class="risk-tag ${z.risk_level}">${z.risk_level}</span></div>
-      <div class="school-meta">📍 (${z.x},${z.y}) · 👥 ${z.student_count} students</div>
-      <div class="school-meta">Needs: ${remaining}</div>
+      <div class="school-name">${z.school_name||z.zone_id}<span class="risk-tag ${z.risk_level}">${z.risk_level}</span></div>
+      <div class="school-meta">📍(${z.x},${z.y}) · 👥${z.student_count} · ${remaining}</div>
+      <div class="school-pbar">
+        <div class="progress-bar" style="height:4px;margin-top:3px"><div class="progress-fill" style="width:${pct}%;background:${barColor}"></div></div>
+      </div>
     </div>`;
   }).join('');
 }
 
 function addLog(type, msg) {
-  const log = document.getElementById('log');
-  const el = document.createElement('div');
-  el.className = `log-entry ${type}`;
-  el.textContent = msg;
-  log.appendChild(el);
-  log.scrollTop = log.scrollHeight;
-  if (log.children.length > 80) log.removeChild(log.firstChild);
+  const log=document.getElementById('log');
+  const el=document.createElement('div'); el.className=`log-entry ${type}`; el.textContent=msg;
+  log.appendChild(el); log.scrollTop=log.scrollHeight;
+  if(log.children.length>100) log.removeChild(log.firstChild);
 }
-
-function setBadge(text, color) {
-  const b = document.getElementById('status-badge');
-  b.textContent = text;
-  b.style.background = color;
+function setBadge(text,color) {
+  const b=document.getElementById('status-badge'); b.textContent=text; b.style.background=color;
 }
 </script>
 </body>
