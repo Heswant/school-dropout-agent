@@ -176,6 +176,7 @@ async def get_grader():
     max_s = env._scenario["max_steps"] if env._scenario else 60
     speed = max(0.0, 1.0 - s["step_count"] / max_s)
     score = round(0.8 * cov + 0.2 * speed, 4)
+    score = max(0.0001, min(0.9999, score))
     return {
         "score": score,
         "coverage_percent": s["coverage_percent"],
@@ -224,6 +225,7 @@ async def _greedy_episode(scenario: str, max_steps: int):
     cov   = s["coverage_percent"] / 100.0
     speed = max(0.0, 1.0 - s["step_count"] / max_steps)
     score = round(0.8 * cov + 0.2 * speed, 4)
+    score = max(0.0001, min(0.9999, score))
     return score, s["students_retained"], s["students_dropped_out"]
 
 
@@ -298,535 +300,720 @@ def _bfs(obs, fx, fy, tx, ty) -> Direction:
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
-    return HTMLResponse(content="""<!DOCTYPE html>
+    return HTMLResponse(content=r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>School Dropout Prevention Agent</title>
+<title>School Dropout Prevention Agent — AI for Education</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
   :root {
-    --bg: #0b0d16; --panel: #131625; --border: #252847;
-    --text: #e2e8f0; --muted: #7a85a3;
-    --critical: #ff4757; --high: #ff6b35; --moderate: #ffa502;
-    --low: #2ed573; --resource: #00d2d3;
-    --blocked: #1e1e1e; --officer: #a29bfe; --empty: #0e1020;
+    --bg:#07090f; --panel:#0f1221; --panel2:#141728; --border:#1e2340;
+    --text:#e8eaf0; --muted:#6b7490; --accent:#6c63ff;
+    --critical:#ff4757; --high:#ff6b35; --moderate:#ffa502;
+    --low:#2ed573; --resource:#00d2d3; --officer:#a29bfe;
+    --blocked:#181818; --empty:#0b0d18;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh;overflow-x:hidden;}
 
-  /* HEADER */
-  header {
-    background: linear-gradient(90deg, #1a1d2e 0%, #131625 100%);
-    border-bottom: 1px solid var(--border);
-    padding: 10px 20px;
-    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
-  }
-  .header-left { display: flex; align-items: center; gap: 10px; }
-  header h1 { font-size: 1.15rem; font-weight: 700; }
-  header p  { font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
-  .badge { color: #fff; font-size: 0.65rem; padding: 3px 10px; border-radius: 20px; font-weight: 700; letter-spacing: 0.06em; transition: background 0.3s; }
-  .header-score { display: flex; align-items: center; gap: 20px; }
-  .hscore { text-align: center; }
-  .hscore-val { font-size: 1.4rem; font-weight: 800; background: linear-gradient(135deg, #a29bfe, #2ed573); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1; }
-  .hscore-lbl { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  /* ── WELCOME SCREEN ── */
+  #welcome{display:flex;flex-direction:column;min-height:100vh;}
+  .hero{background:linear-gradient(135deg,#0f1221 0%,#1a1040 50%,#0f1221 100%);padding:48px 24px 36px;text-align:center;position:relative;overflow:hidden;}
+  .hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(108,99,255,0.18) 0%,transparent 70%);}
+  .hero-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(108,99,255,0.15);border:1px solid rgba(108,99,255,0.4);color:#a29bfe;font-size:0.72rem;font-weight:600;padding:4px 14px;border-radius:20px;margin-bottom:20px;letter-spacing:0.06em;text-transform:uppercase;}
+  .hero h1{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:900;line-height:1.1;margin-bottom:14px;background:linear-gradient(135deg,#fff 0%,#a29bfe 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+  .hero p{font-size:1rem;color:var(--muted);max-width:560px;margin:0 auto 32px;line-height:1.6;}
+  .impact-row{display:flex;justify-content:center;gap:32px;flex-wrap:wrap;margin-bottom:36px;position:relative;z-index:1;}
+  .impact-card{background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:12px;padding:14px 24px;text-align:center;min-width:130px;}
+  .impact-num{font-size:1.6rem;font-weight:800;color:#a29bfe;}
+  .impact-lbl{font-size:0.68rem;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:0.06em;}
 
-  /* LAYOUT */
-  .layout { display: grid; grid-template-columns: 240px 1fr 290px; gap: 12px; padding: 12px; flex: 1; min-height: 0; }
+  .section-title{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);margin-bottom:16px;text-align:center;}
+
+  /* SCENARIO CARDS */
+  .scenarios{padding:36px 24px;max-width:1000px;margin:0 auto;width:100%;}
+  .scenario-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;}
+  .sc-card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:20px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden;}
+  .sc-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity 0.2s;border-radius:16px;}
+  .sc-card.easy::before{background:linear-gradient(135deg,rgba(46,213,115,0.08),transparent);}
+  .sc-card.medium::before{background:linear-gradient(135deg,rgba(255,165,2,0.08),transparent);}
+  .sc-card.hard::before{background:linear-gradient(135deg,rgba(255,71,87,0.08),transparent);}
+  .sc-card:hover::before{opacity:1;}
+  .sc-card:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,0.4);}
+  .sc-card.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(108,99,255,0.3);}
+  .sc-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+  .sc-icon{font-size:1.8rem;}
+  .sc-diff{font-size:0.6rem;font-weight:700;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:0.06em;}
+  .sc-diff.easy{background:rgba(46,213,115,0.15);color:#2ed573;border:1px solid rgba(46,213,115,0.3);}
+  .sc-diff.medium{background:rgba(255,165,2,0.15);color:#ffa502;border:1px solid rgba(255,165,2,0.3);}
+  .sc-diff.hard{background:rgba(255,71,87,0.15);color:#ff4757;border:1px solid rgba(255,71,87,0.3);}
+  .sc-name{font-size:1rem;font-weight:700;margin-bottom:6px;}
+  .sc-desc{font-size:0.78rem;color:var(--muted);line-height:1.5;margin-bottom:14px;}
+  .sc-meta{display:flex;gap:12px;flex-wrap:wrap;}
+  .sc-tag{display:flex;align-items:center;gap:4px;font-size:0.68rem;color:var(--muted);background:rgba(255,255,255,0.04);padding:3px 8px;border-radius:6px;}
+
+  /* HOW IT WORKS */
+  .how-it-works{padding:0 24px 36px;max-width:1000px;margin:0 auto;width:100%;}
+  .steps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+  .step-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;}
+  .step-num{width:28px;height:28px;border-radius:50%;background:rgba(108,99,255,0.2);border:1px solid rgba(108,99,255,0.4);color:#a29bfe;font-size:0.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .step-title{font-size:0.85rem;font-weight:600;}
+  .step-desc{font-size:0.72rem;color:var(--muted);line-height:1.5;}
+
+  /* INTERVENTIONS GUIDE */
+  .guide{padding:0 24px 48px;max-width:1000px;margin:0 auto;width:100%;}
+  .guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;}
+  .guide-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;}
+  .guide-icon{font-size:1.4rem;flex-shrink:0;}
+  .guide-name{font-size:0.82rem;font-weight:600;margin-bottom:2px;}
+  .guide-desc{font-size:0.7rem;color:var(--muted);line-height:1.4;}
+
+  /* START BUTTON */
+  .start-wrap{text-align:center;padding:0 24px 48px;}
+  .btn-start{background:linear-gradient(135deg,#6c63ff,#a29bfe);color:#fff;border:none;padding:14px 48px;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;transition:all 0.2s;box-shadow:0 8px 32px rgba(108,99,255,0.35);}
+  .btn-start:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(108,99,255,0.5);}
+  .start-hint{font-size:0.75rem;color:var(--muted);margin-top:10px;}
+
+  /* ── DASHBOARD SCREEN ── */
+  #dashboard{display:none;flex-direction:column;height:100vh;}
+
+  header{background:linear-gradient(90deg,#0f1221,#0b0d18);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+  .hdr-left{display:flex;align-items:center;gap:10px;}
+  .hdr-back{background:rgba(255,255,255,0.06);border:1px solid var(--border);color:var(--muted);padding:5px 12px;border-radius:7px;font-size:0.75rem;cursor:pointer;transition:all 0.15s;}
+  .hdr-back:hover{color:var(--text);background:rgba(255,255,255,0.1);}
+  header h1{font-size:1rem;font-weight:700;}
+  header p{font-size:0.68rem;color:var(--muted);}
+  .hdr-right{display:flex;align-items:center;gap:16px;}
+  .hdr-stat{text-align:center;}
+  .hdr-val{font-size:1.2rem;font-weight:800;line-height:1;}
+  .hdr-lbl{font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-top:1px;}
+  .badge{color:#fff;font-size:0.6rem;padding:3px 10px;border-radius:20px;font-weight:700;letter-spacing:0.06em;transition:background 0.3s;}
+
+  .layout{display:grid;grid-template-columns:220px 1fr 270px;gap:10px;padding:10px;flex:1;min-height:0;}
 
   /* CARDS */
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-  .card h3 { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 8px; }
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;}
+  .card h3{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);margin-bottom:8px;}
 
   /* LEFT PANEL */
-  .left-panel { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .left-panel{display:flex;flex-direction:column;gap:8px;overflow:hidden;}
+  .scenario-info{background:var(--panel2);border-radius:8px;padding:10px;margin-bottom:2px;}
+  .sc-active-name{font-size:0.88rem;font-weight:700;margin-bottom:2px;}
+  .sc-active-desc{font-size:0.68rem;color:var(--muted);line-height:1.4;}
 
-  select {
-    width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 0.82rem;
-    border: 1px solid var(--border); background: #1a1d2e; color: var(--text); cursor: pointer; margin-bottom: 8px;
-  }
-  .btn-row { display: flex; gap: 6px; margin-bottom: 6px; }
-  button {
-    flex: 1; padding: 8px 6px; border-radius: 7px; font-size: 0.8rem; font-weight: 600;
-    border: none; cursor: pointer; transition: all 0.18s;
-  }
-  .btn-primary { background: linear-gradient(135deg, #6c63ff, #a29bfe); color: #fff; width: 100%; margin-bottom: 6px; padding: 9px; }
-  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
-  .btn-step    { background: linear-gradient(135deg, #00b894, #00d2d3); color: #fff; }
-  .btn-auto    { background: linear-gradient(135deg, #00b894, #00d2d3); color: #fff; }
-  .btn-stop    { background: linear-gradient(135deg, #d63031, #ff4757); color: #fff; }
-  button:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
-  .speed-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-  .speed-row label { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
-  input[type=range] { flex: 1; accent-color: #6c63ff; }
+  .btn-row{display:flex;gap:5px;margin-bottom:5px;}
+  button{flex:1;padding:8px 6px;border-radius:7px;font-size:0.78rem;font-weight:600;border:none;cursor:pointer;transition:all 0.18s;}
+  .btn-primary{background:linear-gradient(135deg,#6c63ff,#a29bfe);color:#fff;width:100%;margin-bottom:5px;padding:9px;}
+  .btn-primary:hover{opacity:0.85;transform:translateY(-1px);}
+  .btn-step{background:linear-gradient(135deg,#00b894,#00d2d3);color:#fff;}
+  .btn-auto{background:linear-gradient(135deg,#00b894,#00d2d3);color:#fff;}
+  .btn-stop{background:linear-gradient(135deg,#d63031,#ff4757);color:#fff;}
+  button:disabled{opacity:0.3;cursor:not-allowed;transform:none!important;}
+  .speed-row{display:flex;align-items:center;gap:6px;margin-top:4px;}
+  .speed-row label{font-size:0.68rem;color:var(--muted);white-space:nowrap;}
+  input[type=range]{flex:1;accent-color:#6c63ff;}
 
-  /* STATS */
-  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
-  .stat-row:last-child { border-bottom: none; }
-  .stat-label { font-size: 0.75rem; color: var(--muted); }
-  .stat-value { font-size: 0.88rem; font-weight: 700; }
-  .good { color: #2ed573; } .warn { color: #ffa502; } .bad { color: #ff4757; }
+  .stat-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);}
+  .stat-row:last-child{border-bottom:none;}
+  .stat-label{font-size:0.72rem;color:var(--muted);}
+  .stat-value{font-size:0.85rem;font-weight:700;}
+  .good{color:#2ed573;} .warn{color:#ffa502;} .bad{color:#ff4757;}
 
-  .prog-wrap { margin-top: 6px; }
-  .prog-label { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--muted); margin-bottom: 3px; }
-  .progress-bar { background: var(--border); border-radius: 99px; height: 6px; overflow: hidden; }
-  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
-  .fill-retention { background: linear-gradient(90deg, #6c63ff, #2ed573); }
-  .fill-steps     { background: linear-gradient(90deg, #ffa502, #ff4757); }
+  .prog-wrap{margin-top:5px;}
+  .prog-label{display:flex;justify-content:space-between;font-size:0.62rem;color:var(--muted);margin-bottom:2px;}
+  .progress-bar{background:var(--border);border-radius:99px;height:5px;overflow:hidden;}
+  .progress-fill{height:100%;border-radius:99px;transition:width 0.5s ease;}
+  .fill-ret{background:linear-gradient(90deg,#6c63ff,#2ed573);}
+  .fill-step{background:linear-gradient(90deg,#ffa502,#ff4757);}
 
-  /* INVENTORY */
-  .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-  .inv-item { background: #1a1d2e; border-radius: 7px; padding: 7px 6px; text-align: center; border: 1px solid var(--border); }
-  .inv-count { font-size: 1rem; font-weight: 700; color: #a29bfe; }
-  .inv-name  { font-size: 0.6rem; color: var(--muted); text-transform: uppercase; margin-top: 1px; }
-  .inv-low   { border-color: #ff4757 !important; }
+  .inv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+  .inv-item{background:var(--panel2);border-radius:7px;padding:6px;text-align:center;border:1px solid var(--border);transition:border-color 0.2s;}
+  .inv-count{font-size:0.95rem;font-weight:700;color:#a29bfe;}
+  .inv-name{font-size:0.58rem;color:var(--muted);text-transform:uppercase;margin-top:1px;}
+  .inv-low{border-color:#ff4757!important;}
+  .inv-low .inv-count{color:#ff4757;}
 
-  /* CENTER PANEL */
-  .center-panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-  .grid-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
-  #grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; width: min(100%, 56vh); aspect-ratio: 1; }
-  .cell {
-    border-radius: 5px; position: relative; cursor: default;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-size: 0.5rem; font-weight: 700; text-align: center;
-    transition: transform 0.12s, box-shadow 0.12s;
-    overflow: hidden; line-height: 1.1;
-  }
-  .cell:hover { transform: scale(1.18); z-index: 10; box-shadow: 0 6px 24px rgba(0,0,0,0.6); }
-  .cell-icon { font-size: 0.9rem; line-height: 1; }
-  .cell-name { font-size: 0.42rem; font-weight: 700; letter-spacing: 0.02em; margin-top: 1px; opacity: 0.9; }
-  .cell.empty    { background: var(--empty); }
-  .cell.blocked  { background: #191919; border: 1px solid #2a2a2a; }
-  .cell.resource { background: #002a2b; border: 2px solid var(--resource); color: var(--resource); }
-  .cell.school-critical { background: #2e0608; border: 2px solid var(--critical); color: var(--critical); }
-  .cell.school-high     { background: #2e1200; border: 2px solid var(--high);     color: var(--high); }
-  .cell.school-moderate { background: #2e2200; border: 2px solid var(--moderate); color: var(--moderate); }
-  .cell.school-low      { background: #07280f; border: 2px solid var(--low);      color: var(--low); }
-  .cell.school-none     { background: #071a30; border: 2px solid #2ed573;          color: #2ed573; }
-  .cell.officer-here { box-shadow: 0 0 0 3px var(--officer), 0 0 16px var(--officer); }
-  .officer-pip { position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--officer); box-shadow: 0 0 5px var(--officer); }
+  /* CENTER */
+  .center-panel{display:flex;flex-direction:column;gap:8px;min-height:0;}
+  .grid-wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;}
+  #grid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:min(100%,54vh);aspect-ratio:1;}
+  .cell{border-radius:5px;position:relative;cursor:default;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:0.48rem;font-weight:700;text-align:center;transition:transform 0.12s,box-shadow 0.12s;overflow:hidden;line-height:1.1;}
+  .cell:hover{transform:scale(1.2);z-index:10;box-shadow:0 6px 24px rgba(0,0,0,0.7);}
+  .cell-icon{font-size:0.85rem;line-height:1;}
+  .cell-name{font-size:0.4rem;font-weight:700;margin-top:1px;opacity:0.85;}
+  .cell.empty{background:var(--empty);}
+  .cell.blocked{background:#141414;border:1px solid #222;}
+  .cell.resource{background:#002526;border:2px solid var(--resource);color:var(--resource);}
+  .cell.school-critical{background:#280507;border:2px solid var(--critical);color:var(--critical);}
+  .cell.school-high{background:#281000;border:2px solid var(--high);color:var(--high);}
+  .cell.school-moderate{background:#281e00;border:2px solid var(--moderate);color:var(--moderate);}
+  .cell.school-low{background:#062310;border:2px solid var(--low);color:var(--low);}
+  .cell.school-none{background:#061628;border:2px solid #2ed573;color:#2ed573;}
+  .cell.officer-here{box-shadow:0 0 0 2px var(--officer),0 0 14px var(--officer);}
+  .officer-pip{position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--officer);box-shadow:0 0 4px var(--officer);}
 
-  /* LEGEND */
-  .legend { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; justify-content: center; }
-  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 0.68rem; color: var(--muted); }
-  .legend-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+  .legend{display:flex;flex-wrap:wrap;gap:8px;padding:7px 12px;background:var(--panel);border:1px solid var(--border);border-radius:8px;justify-content:center;}
+  .legend-item{display:flex;align-items:center;gap:4px;font-size:0.65rem;color:var(--muted);}
+  .legend-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
 
   /* RIGHT PANEL */
-  .right-panel { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-  .school-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; flex: 1; }
-  .school-item { padding: 7px 9px; border-radius: 7px; border-left: 3px solid; background: #0e1120; flex-shrink: 0; }
-  .school-item.critical { border-color: var(--critical); }
-  .school-item.high     { border-color: var(--high); }
-  .school-item.moderate { border-color: var(--moderate); }
-  .school-item.low      { border-color: var(--low); }
-  .school-item.none     { border-color: #2ed573; opacity: 0.45; }
-  .school-name  { font-size: 0.78rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
-  .school-meta  { font-size: 0.63rem; color: var(--muted); margin-top: 2px; }
-  .school-pbar  { margin-top: 4px; }
-  .risk-tag { font-size: 0.56rem; padding: 1px 5px; border-radius: 20px; font-weight: 700; text-transform: uppercase; flex-shrink: 0; }
-  .risk-tag.critical { background: #ff4757; color: #fff; }
-  .risk-tag.high     { background: #ff6b35; color: #fff; }
-  .risk-tag.moderate { background: #ffa502; color: #000; }
-  .risk-tag.low      { background: #2ed573; color: #000; }
-  .risk-tag.none     { background: #1e3a5f; color: #7ec8e3; }
+  .right-panel{display:flex;flex-direction:column;gap:8px;min-height:0;}
+
+  /* TABS */
+  .tabs{display:flex;gap:4px;margin-bottom:6px;}
+  .tab{flex:1;padding:5px;border-radius:6px;font-size:0.68rem;font-weight:600;text-align:center;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all 0.15s;}
+  .tab.active{background:rgba(108,99,255,0.2);border-color:rgba(108,99,255,0.5);color:#a29bfe;}
+
+  .school-list{display:flex;flex-direction:column;gap:5px;overflow-y:auto;flex:1;}
+  .school-item{padding:7px 9px;border-radius:7px;border-left:3px solid;background:#0a0c1a;flex-shrink:0;}
+  .school-item.critical{border-color:var(--critical);}
+  .school-item.high{border-color:var(--high);}
+  .school-item.moderate{border-color:var(--moderate);}
+  .school-item.low{border-color:var(--low);}
+  .school-item.none{border-color:#2ed573;opacity:0.4;}
+  .school-name{font-size:0.76rem;font-weight:600;display:flex;align-items:center;justify-content:space-between;}
+  .school-meta{font-size:0.62rem;color:var(--muted);margin-top:2px;}
+  .school-pbar{margin-top:3px;}
+  .risk-tag{font-size:0.55rem;padding:1px 5px;border-radius:20px;font-weight:700;text-transform:uppercase;}
+  .risk-tag.critical{background:#ff4757;color:#fff;}
+  .risk-tag.high{background:#ff6b35;color:#fff;}
+  .risk-tag.moderate{background:#ffa502;color:#000;}
+  .risk-tag.low{background:#2ed573;color:#000;}
+  .risk-tag.none{background:#1e3a5f;color:#7ec8e3;}
 
   /* LOG */
-  #log {
-    flex: 1; overflow-y: auto; font-size: 0.76rem; font-family: 'Consolas', monospace;
-    background: #07080f; border-radius: 7px; padding: 8px;
-    display: flex; flex-direction: column; gap: 3px; min-height: 120px;
-  }
-  .log-entry { padding: 3px 6px; border-radius: 3px; border-left: 3px solid; line-height: 1.4; }
-  .log-entry.info    { border-color: #6c63ff; color: #b0bbd4; }
-  .log-entry.success { border-color: #2ed573; color: #2ed573; }
-  .log-entry.warn    { border-color: #ffa502; color: #ffa502; }
-  .log-entry.error   { border-color: #ff4757; color: #ff4757; }
-  .log-entry.step    { border-color: #252847; color: #606880; }
+  #log{flex:1;overflow-y:auto;font-size:0.73rem;font-family:'Consolas',monospace;background:#060810;border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:3px;min-height:100px;}
+  .log-entry{padding:4px 7px;border-radius:4px;border-left:3px solid;line-height:1.45;}
+  .log-entry.info{border-color:#6c63ff;color:#a0aec0;}
+  .log-entry.success{border-color:#2ed573;color:#2ed573;}
+  .log-entry.warn{border-color:#ffa502;color:#ffa502;}
+  .log-entry.error{border-color:#ff4757;color:#ff4757;}
+  .log-entry.step{border-color:#1e2340;color:#515878;}
 
   /* TOAST */
-  #toast {
-    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
-    background: #131625; border: 2px solid; border-radius: 16px; padding: 28px 40px;
-    text-align: center; z-index: 100; box-shadow: 0 20px 60px rgba(0,0,0,0.8);
-    animation: popIn 0.3s ease;
-  }
-  #toast.success-toast { border-color: #2ed573; }
-  #toast.fail-toast    { border-color: #ffa502; }
-  @keyframes popIn { from { transform: translate(-50%,-50%) scale(0.85); opacity:0; } to { transform: translate(-50%,-50%) scale(1); opacity:1; } }
-  #toast .toast-icon  { font-size: 2.5rem; }
-  #toast .toast-title { font-size: 1.3rem; font-weight: 800; margin: 8px 0 4px; }
-  #toast .toast-sub   { font-size: 0.85rem; color: var(--muted); }
-  #toast .toast-score { font-size: 2rem; font-weight: 800; margin: 10px 0; }
-  #toast button { background: var(--border); color: var(--text); padding: 8px 20px; border-radius: 8px; font-size: 0.85rem; margin-top: 12px; width: auto; flex: none; }
+  #toast{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0f1221;border:2px solid;border-radius:18px;padding:32px 44px;text-align:center;z-index:200;box-shadow:0 24px 80px rgba(0,0,0,0.9);animation:popIn 0.3s ease;}
+  #toast.win{border-color:#2ed573;}
+  #toast.lose{border-color:#ffa502;}
+  @keyframes popIn{from{transform:translate(-50%,-50%) scale(0.8);opacity:0;}to{transform:translate(-50%,-50%) scale(1);opacity:1;}}
+  .t-icon{font-size:3rem;margin-bottom:8px;}
+  .t-title{font-size:1.4rem;font-weight:800;margin-bottom:4px;}
+  .t-sub{font-size:0.82rem;color:var(--muted);margin-bottom:12px;}
+  .t-score{font-size:2.6rem;font-weight:900;margin-bottom:16px;}
+  .t-rows{display:flex;gap:20px;justify-content:center;margin-bottom:16px;}
+  .t-stat{text-align:center;}
+  .t-stat-val{font-size:1.2rem;font-weight:700;}
+  .t-stat-lbl{font-size:0.65rem;color:var(--muted);margin-top:2px;}
+  #toast button{background:rgba(255,255,255,0.1);color:var(--text);padding:8px 24px;border-radius:8px;font-size:0.85rem;cursor:pointer;width:auto;flex:none;border:1px solid var(--border);}
 
-  .pulse { animation: pulse 1s infinite; }
-  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+  .pulse{animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.25;}}
 
-  ::-webkit-scrollbar { width: 4px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  ::-webkit-scrollbar{width:3px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px;}
 </style>
 </head>
 <body>
 
-<!-- HEADER -->
-<header>
-  <div class="header-left">
-    <div>
-      <h1>🎓 School Dropout Prevention Agent</h1>
-      <p>AI Education Officer · district grid · 15M children at risk in India</p>
-    </div>
-  </div>
-  <div class="header-score">
-    <div class="hscore">
-      <div class="hscore-val" id="h-score">—</div>
-      <div class="hscore-lbl">Score</div>
-    </div>
-    <div class="hscore">
-      <div class="hscore-val" id="h-retention" style="font-size:1rem">—</div>
-      <div class="hscore-lbl">Retention</div>
-    </div>
-    <div class="hscore">
-      <div class="hscore-val" id="h-officer" style="font-size:1rem;color:#a29bfe;-webkit-text-fill-color:#a29bfe">—</div>
-      <div class="hscore-lbl">Officer Pos</div>
-    </div>
-    <span class="badge" id="status-badge" style="background:#555">IDLE</span>
-  </div>
-</header>
+<!-- ═══════════════════ WELCOME SCREEN ═══════════════════ -->
+<div id="welcome">
 
-<!-- MISSION COMPLETE TOAST -->
-<div id="toast">
-  <div class="toast-icon" id="toast-icon">🎉</div>
-  <div class="toast-title" id="toast-title">Mission Complete</div>
-  <div class="toast-sub" id="toast-sub"></div>
-  <div class="toast-score" id="toast-score"></div>
-  <button onclick="document.getElementById('toast').style.display='none'">Continue</button>
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-badge">🤖 AI for Social Good · OpenEnv Hackathon</div>
+    <h1>School Dropout<br>Prevention Agent</h1>
+    <p>An AI Education Officer navigates a district grid, delivering scholarships, teachers, counselors & devices to at-risk schools — before students drop out forever.</p>
+    <div class="impact-row">
+      <div class="impact-card">
+        <div class="impact-num">15M</div>
+        <div class="impact-lbl">Children dropout<br>yearly in India</div>
+      </div>
+      <div class="impact-card">
+        <div class="impact-num">30%</div>
+        <div class="impact-lbl">Dropout reduction<br>with intervention</div>
+      </div>
+      <div class="impact-card">
+        <div class="impact-num">$300K</div>
+        <div class="impact-lbl">Lifetime earnings<br>lost per dropout</div>
+      </div>
+      <div class="impact-card">
+        <div class="impact-num">2.9%</div>
+        <div class="impact-lbl">India's GDP on<br>education (need 6%)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHOOSE SCENARIO -->
+  <div class="scenarios">
+    <div class="section-title">Choose a Scenario</div>
+    <div class="scenario-grid">
+      <div class="sc-card easy selected" onclick="selectScenario('rural_support',this)">
+        <div class="sc-header">
+          <span class="sc-icon">🌾</span>
+          <span class="sc-diff easy">Easy</span>
+        </div>
+        <div class="sc-name">Rural Government School Support</div>
+        <div class="sc-desc">Open terrain, 5 government schools around a central resource center. Learn the basic move → intervene → restock loop. Based on PM POSHAN & Samagra Shiksha Abhiyan.</div>
+        <div class="sc-meta">
+          <span class="sc-tag">🏫 5 Schools</span>
+          <span class="sc-tag">⏱ 70 Steps</span>
+          <span class="sc-tag">🚫 No Blockages</span>
+        </div>
+      </div>
+      <div class="sc-card medium" onclick="selectScenario('budget_crisis',this)">
+        <div class="sc-header">
+          <span class="sc-icon">💰</span>
+          <span class="sc-diff medium">Medium</span>
+        </div>
+        <div class="sc-name">Mid-Year Budget Crisis</div>
+        <div class="sc-desc">Government cuts education funding mid-year. 9 schools with 2 CRITICAL dropout risks. Resource centers pushed to far corners. Prioritize under severe constraints.</div>
+        <div class="sc-meta">
+          <span class="sc-tag">🏫 9 Schools</span>
+          <span class="sc-tag">⏱ 50 Steps</span>
+          <span class="sc-tag">🔴 2 Critical</span>
+        </div>
+      </div>
+      <div class="sc-card hard" onclick="selectScenario('monsoon_emergency',this)">
+        <div class="sc-header">
+          <span class="sc-icon">🌊</span>
+          <span class="sc-diff hard">Hard</span>
+        </div>
+        <div class="sc-name">Monsoon + Poverty Emergency</div>
+        <div class="sc-desc">Floods block roads. 3 CRITICAL schools lose students every step. Device shortage from digital divide. Navigate floods while prioritising life-critical interventions.</div>
+        <div class="sc-meta">
+          <span class="sc-tag">🏫 9 Schools</span>
+          <span class="sc-tag">⏱ 60 Steps</span>
+          <span class="sc-tag">🌊 Flood Blocks</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div class="how-it-works">
+    <div class="section-title">How It Works</div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <div class="step-title">Choose a Scenario</div>
+        <div class="step-desc">Pick Easy, Medium, or Hard. Each represents a real education crisis in India.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <div class="step-title">Watch the AI Move</div>
+        <div class="step-desc">Press Auto Play. The AI officer navigates a 10×10 district grid using BFS pathfinding.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <div class="step-title">Deliver Interventions</div>
+        <div class="step-desc">The officer delivers scholarships, teachers, counselors, and devices to at-risk schools.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <div class="step-title">Prevent Dropouts</div>
+        <div class="step-desc">Schools turn from red → green as students are retained. Target: 90%+ retention rate.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">5</div>
+        <div class="step-title">Score = Impact</div>
+        <div class="step-desc">Final score = 80% retention + 20% speed. Max score is 1.0 — can you reach it?</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERVENTION GUIDE -->
+  <div class="guide">
+    <div class="section-title">What the Agent Delivers</div>
+    <div class="guide-grid">
+      <div class="guide-card">
+        <div class="guide-icon">📚</div>
+        <div><div class="guide-name">Scholarship</div><div class="guide-desc">Addresses poverty — the #1 dropout cause (40% of cases). Provides financial support to keep students enrolled.</div></div>
+      </div>
+      <div class="guide-card">
+        <div class="guide-icon">👩‍🏫</div>
+        <div><div class="guide-name">Teacher</div><div class="guide-desc">Addresses quality — poor teaching causes 25% of dropouts. Extra teachers improve learning outcomes.</div></div>
+      </div>
+      <div class="guide-card">
+        <div class="guide-icon">🧠</div>
+        <div><div class="guide-name">Counselor</div><div class="guide-desc">Addresses social issues — abuse, mental health, peer pressure. Early counseling prevents school abandonment.</div></div>
+      </div>
+      <div class="guide-card">
+        <div class="guide-icon">💻</div>
+        <div><div class="guide-name">Device</div><div class="guide-desc">Addresses digital divide — critical post-COVID. Laptops/tablets ensure students keep up with digital learning.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- START BUTTON -->
+  <div class="start-wrap">
+    <button class="btn-start" onclick="startMission()">▶ Start Mission</button>
+    <div class="start-hint">The AI agent will run automatically — watch it prevent dropouts in real time</div>
+  </div>
+
 </div>
 
-<div class="layout">
+<!-- ═══════════════════ DASHBOARD ═══════════════════ -->
+<div id="dashboard">
 
-  <!-- LEFT PANEL -->
-  <div class="left-panel">
-
-    <div class="card">
-      <h3>Scenario</h3>
-      <select id="scenario-select">
-        <option value="budget_crisis">💰 Budget Crisis (Medium)</option>
-        <option value="rural_support">🌾 Rural Support (Easy)</option>
-        <option value="monsoon_emergency">🌊 Monsoon Emergency (Hard)</option>
-      </select>
-      <button class="btn-primary" onclick="resetEnv()">▶ Start / Reset</button>
-      <div class="btn-row">
-        <button class="btn-step" id="btn-step" onclick="stepOnce()" disabled>⏭ Step</button>
-        <button class="btn-auto" id="btn-auto" onclick="toggleAuto()" disabled>⚡ Auto</button>
-      </div>
-      <div class="speed-row">
-        <label>Speed</label>
-        <input type="range" id="speed-slider" min="100" max="1500" value="700" step="100">
+  <header>
+    <div class="hdr-left">
+      <button class="hdr-back" onclick="goBack()">← Back</button>
+      <div>
+        <h1 id="hdr-scenario-name">School Dropout Prevention Agent</h1>
+        <p id="hdr-scenario-desc">AI Education Officer · 10×10 district grid</p>
       </div>
     </div>
-
-    <div class="card">
-      <h3>Mission Stats</h3>
-      <div class="stat-row">
-        <span class="stat-label">Step</span>
-        <span class="stat-value" id="s-step">—</span>
+    <div class="hdr-right">
+      <div class="hdr-stat">
+        <div class="hdr-val" id="h-score" style="background:linear-gradient(135deg,#a29bfe,#2ed573);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">—</div>
+        <div class="hdr-lbl">Score</div>
       </div>
-      <div class="prog-wrap">
-        <div class="prog-label"><span>Steps used</span><span id="step-pct">0%</span></div>
-        <div class="progress-bar"><div class="progress-fill fill-steps" id="step-bar" style="width:0%"></div></div>
+      <div class="hdr-stat">
+        <div class="hdr-val good" id="h-retention">—</div>
+        <div class="hdr-lbl">Retention</div>
       </div>
-      <div class="stat-row" style="margin-top:8px">
-        <span class="stat-label">Retention</span>
-        <span class="stat-value" id="s-retention">—</span>
+      <div class="hdr-stat">
+        <div class="hdr-val" style="color:#a29bfe;" id="h-officer">—</div>
+        <div class="hdr-lbl">Officer</div>
       </div>
-      <div class="prog-wrap">
-        <div class="prog-label"><span>Students retained</span><span id="ret-pct">0%</span></div>
-        <div class="progress-bar"><div class="progress-fill fill-retention" id="retention-bar" style="width:0%"></div></div>
-      </div>
-      <div class="stat-row" style="margin-top:8px">
-        <span class="stat-label">Retained</span>
-        <span class="stat-value good" id="s-retained">—</span>
-      </div>
-      <div class="stat-row">
-        <span class="stat-label">Dropped Out</span>
-        <span class="stat-value bad" id="s-dropped">—</span>
-      </div>
-      <div class="stat-row">
-        <span class="stat-label">Critical Schools</span>
-        <span class="stat-value bad pulse" id="s-critical">—</span>
-      </div>
+      <span class="badge" id="status-badge" style="background:#444">IDLE</span>
     </div>
+  </header>
 
-    <div class="card">
-      <h3>Officer Inventory</h3>
-      <div class="inv-grid">
-        <div class="inv-item" id="inv-box-scholarship"><div class="inv-count" id="inv-scholarship">—</div><div class="inv-name">📚 Scholarship</div></div>
-        <div class="inv-item" id="inv-box-teacher"><div class="inv-count" id="inv-teacher">—</div><div class="inv-name">👩‍🏫 Teacher</div></div>
-        <div class="inv-item" id="inv-box-counselor"><div class="inv-count" id="inv-counselor">—</div><div class="inv-name">🧠 Counselor</div></div>
-        <div class="inv-item" id="inv-box-device"><div class="inv-count" id="inv-device">—</div><div class="inv-name">💻 Device</div></div>
-      </div>
+  <!-- MISSION COMPLETE TOAST -->
+  <div id="toast">
+    <div class="t-icon" id="t-icon">🎉</div>
+    <div class="t-title" id="t-title">Mission Complete</div>
+    <div class="t-sub" id="t-sub"></div>
+    <div class="t-score" id="t-score"></div>
+    <div class="t-rows">
+      <div class="t-stat"><div class="t-stat-val good" id="t-retained">—</div><div class="t-stat-lbl">Students Retained</div></div>
+      <div class="t-stat"><div class="t-stat-val bad" id="t-dropped">—</div><div class="t-stat-lbl">Dropped Out</div></div>
+      <div class="t-stat"><div class="t-stat-val" id="t-steps">—</div><div class="t-stat-lbl">Steps Used</div></div>
     </div>
-
+    <button onclick="document.getElementById('toast').style.display='none'">View Results</button>
   </div>
 
-  <!-- CENTER PANEL -->
-  <div class="center-panel">
-    <div class="grid-wrap">
-      <div id="grid"></div>
-    </div>
-    <div class="legend">
-      <div class="legend-item"><div class="legend-dot" style="background:#ff4757"></div>Critical</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>High</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#ffa502"></div>Moderate</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#2ed573"></div>Low/Safe</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#00d2d3"></div>Resource</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#1e1e1e;border:1px solid #444"></div>Blocked</div>
-      <div class="legend-item"><div class="legend-dot" style="background:#a29bfe;border-radius:50%"></div>Officer</div>
-    </div>
-  </div>
+  <div class="layout">
 
-  <!-- RIGHT PANEL -->
-  <div class="right-panel">
+    <!-- LEFT PANEL -->
+    <div class="left-panel">
 
-    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
-      <h3>At-Risk Schools</h3>
-      <div class="school-list" id="school-list">
-        <div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:24px 0">Press Start to begin</div>
+      <div class="card">
+        <div class="scenario-info" id="sc-info-box">
+          <div class="sc-active-name" id="sc-active-name">—</div>
+          <div class="sc-active-desc" id="sc-active-desc">Press Start to begin the mission</div>
+        </div>
+        <button class="btn-primary" onclick="resetEnv()">▶ Start / Reset</button>
+        <div class="btn-row">
+          <button class="btn-step" id="btn-step" onclick="stepOnce()" disabled>⏭ Step</button>
+          <button class="btn-auto" id="btn-auto" onclick="toggleAuto()" disabled>⚡ Auto Play</button>
+        </div>
+        <div class="speed-row">
+          <label>Speed</label>
+          <input type="range" id="speed-slider" min="100" max="1500" value="700" step="100">
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Mission Progress</h3>
+        <div class="stat-row">
+          <span class="stat-label">Step</span>
+          <span class="stat-value" id="s-step">—</span>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-label"><span>Steps used</span><span id="step-pct">0%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-step" id="step-bar" style="width:0%"></div></div>
+        </div>
+        <div class="stat-row" style="margin-top:7px">
+          <span class="stat-label">Retention Rate</span>
+          <span class="stat-value" id="s-retention">—</span>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-label"><span>Students safe</span><span id="ret-pct">0%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-ret" id="retention-bar" style="width:0%"></div></div>
+        </div>
+        <div class="stat-row" style="margin-top:7px">
+          <span class="stat-label">Retained</span>
+          <span class="stat-value good" id="s-retained">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Dropped Out</span>
+          <span class="stat-value bad" id="s-dropped">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Critical Schools</span>
+          <span class="stat-value bad pulse" id="s-critical">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Officer Inventory</h3>
+        <div class="inv-grid">
+          <div class="inv-item" id="ib-scholarship"><div class="inv-count" id="inv-scholarship">—</div><div class="inv-name">📚 Scholarship</div></div>
+          <div class="inv-item" id="ib-teacher"><div class="inv-count" id="inv-teacher">—</div><div class="inv-name">👩‍🏫 Teacher</div></div>
+          <div class="inv-item" id="ib-counselor"><div class="inv-count" id="inv-counselor">—</div><div class="inv-name">🧠 Counselor</div></div>
+          <div class="inv-item" id="ib-device"><div class="inv-count" id="inv-device">—</div><div class="inv-name">💻 Device</div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- CENTER PANEL -->
+    <div class="center-panel">
+      <div class="grid-wrap"><div id="grid"></div></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#ff4757"></div>Critical</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff6b35"></div>High</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ffa502"></div>Moderate</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2ed573"></div>Low/Safe</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#00d2d3"></div>Resource</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1e1e1e;border:1px solid #333"></div>Blocked</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#a29bfe;border-radius:50%"></div>Officer</div>
       </div>
     </div>
 
-    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
-      <h3>Action Log</h3>
-      <div id="log">
-        <div class="log-entry info">Waiting to start...</div>
-      </div>
-    </div>
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
 
+      <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+        <div class="tabs">
+          <button class="tab active" id="tab-schools" onclick="switchTab('schools')">🏫 Schools</button>
+          <button class="tab" id="tab-log" onclick="switchTab('log')">📋 Action Log</button>
+        </div>
+        <div id="panel-schools" style="flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;">
+          <div class="school-list" id="school-list">
+            <div style="color:var(--muted);font-size:0.78rem;text-align:center;padding:28px 0;">Press Start to begin</div>
+          </div>
+        </div>
+        <div id="panel-log" style="flex:1;display:none;flex-direction:column;min-height:0;">
+          <div id="log"><div class="log-entry info">Waiting to start...</div></div>
+        </div>
+      </div>
+
+    </div>
   </div>
 </div>
 
 <script>
-let autoInterval = null;
-let isRunning = false;
-let episodeDone = false;
-let lastObs = null;
+let autoInterval=null, isRunning=false, episodeDone=false, lastObs=null;
+let selectedScenario='rural_support';
+const SCENARIO_META={
+  rural_support:{name:'Rural Government School Support',desc:'🌾 Easy · 5 schools · Open terrain · 70 steps'},
+  budget_crisis:{name:'Mid-Year Budget Crisis',desc:'💰 Medium · 9 schools · 2 Critical · 50 steps'},
+  monsoon_emergency:{name:'Monsoon + Poverty Emergency',desc:'🌊 Hard · 9 schools · Flood blockages · 60 steps'},
+};
 
-// ── Greedy action (mirrors Python) ───────────────────────────
-function greedyAction(obs) {
-  const officer = obs.officer;
-  const cur = obs.zones.find(z => z.zone_id === officer.current_zone_id);
-  if (cur && cur.zone_type === 'school') {
-    for (const [item, needed] of Object.entries(cur.needs)) {
-      const left = needed - (cur.interventions_given[item] || 0);
-      const avail = officer.inventory[item] || 0;
-      if (left > 0 && avail > 0)
-        return { action_type:'intervene', target_zone_id: cur.zone_id, intervention_type: item, quantity: Math.min(left, avail, 50) };
-    }
-  }
-  const totalInv = Object.values(officer.inventory).reduce((a,b)=>a+b,0);
-  const totalCap = totalInv + officer.capacity_remaining;
-  const low = totalCap > 0 && (totalInv / totalCap < 0.25);
-  if (cur && cur.zone_type === 'resource_center' && low) return { action_type:'restock' };
-  if (low && obs.accessible_resource_centers.length > 0) {
-    const [tx,ty] = coordsOf(closest(obs.accessible_resource_centers, officer.x, officer.y));
-    return { action_type:'move', direction: bfsDir(obs, officer.x, officer.y, tx, ty) };
-  }
-  for (const level of ['critical','high','moderate','low']) {
-    const targets = obs.zones.filter(z => z.zone_type==='school' && z.risk_level===level && z.is_accessible);
-    if (targets.length) {
-      const best = targets.reduce((a,b) => dist(officer.x,officer.y,a.x,a.y) <= dist(officer.x,officer.y,b.x,b.y) ? a : b);
-      return { action_type:'move', direction: bfsDir(obs, officer.x, officer.y, best.x, best.y) };
-    }
-  }
-  return { action_type:'wait' };
+function selectScenario(id,el){
+  selectedScenario=id;
+  document.querySelectorAll('.sc-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
 }
-function dist(x1,y1,x2,y2) { return Math.abs(x1-x2)+Math.abs(y1-y2); }
-function coordsOf(zid) { const p=zid.split('_'); return [parseInt(p[1]),parseInt(p[2])]; }
-function closest(ids,ox,oy) { return ids.reduce((a,b)=>{ const [ax,ay]=coordsOf(a),[bx,by]=coordsOf(b); return dist(ox,oy,ax,ay)<=dist(ox,oy,bx,by)?a:b; }); }
-function bfsDir(obs,fx,fy,tx,ty) {
-  const passable = new Set(obs.zones.filter(z=>z.is_accessible).map(z=>`${z.x},${z.y}`));
-  passable.add(`${fx},${fy}`);
-  const moves=[[0,-1,'north'],[0,1,'south'],[1,0,'east'],[-1,0,'west']];
-  const q=[[fx,fy,null]], seen=new Set([`${fx},${fy}`]);
-  while(q.length){
-    const [x,y,first]=q.shift();
-    if(x===tx&&y===ty) return first||'north';
-    for(const [dx,dy,d] of moves){
-      const nx=x+dx,ny=y+dy,k=`${nx},${ny}`;
-      if(!seen.has(k)&&passable.has(k)){seen.add(k);q.push([nx,ny,first||d]);}
+
+function startMission(){
+  document.getElementById('welcome').style.display='none';
+  document.getElementById('dashboard').style.display='flex';
+  const m=SCENARIO_META[selectedScenario];
+  document.getElementById('sc-active-name').textContent=m.name;
+  document.getElementById('sc-active-desc').textContent=m.desc;
+  document.getElementById('hdr-scenario-name').textContent=m.name;
+  resetEnv();
+}
+
+function goBack(){
+  stopAuto(); isRunning=false; episodeDone=false;
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('welcome').style.display='flex';
+  document.getElementById('toast').style.display='none';
+}
+
+function switchTab(t){
+  document.getElementById('tab-schools').classList.toggle('active',t==='schools');
+  document.getElementById('tab-log').classList.toggle('active',t==='log');
+  document.getElementById('panel-schools').style.display=t==='schools'?'flex':'none';
+  document.getElementById('panel-log').style.display=t==='log'?'flex':'none';
+}
+
+// ── Greedy action ─────────────────────────────────────────────
+function greedyAction(obs){
+  const o=obs.officer, cur=obs.zones.find(z=>z.zone_id===o.current_zone_id);
+  if(cur&&cur.zone_type==='school'){
+    for(const [item,needed] of Object.entries(cur.needs)){
+      const left=needed-(cur.interventions_given[item]||0), avail=o.inventory[item]||0;
+      if(left>0&&avail>0) return{action_type:'intervene',target_zone_id:cur.zone_id,intervention_type:item,quantity:Math.min(left,avail,50)};
     }
   }
-  const dx=tx-fx,dy=ty-fy;
-  return Math.abs(dx)>=Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north');
+  const tot=Object.values(o.inventory).reduce((a,b)=>a+b,0), cap=tot+o.capacity_remaining;
+  const low=cap>0&&tot/cap<0.25;
+  if(cur&&cur.zone_type==='resource_center'&&low) return{action_type:'restock'};
+  if(low&&obs.accessible_resource_centers.length){
+    const[tx,ty]=coordsOf(closest(obs.accessible_resource_centers,o.x,o.y));
+    return{action_type:'move',direction:bfsDir(obs,o.x,o.y,tx,ty)};
+  }
+  for(const lvl of['critical','high','moderate','low']){
+    const t=obs.zones.filter(z=>z.zone_type==='school'&&z.risk_level===lvl&&z.is_accessible);
+    if(t.length){const b=t.reduce((a,b)=>dist(o.x,o.y,a.x,a.y)<=dist(o.x,o.y,b.x,b.y)?a:b);return{action_type:'move',direction:bfsDir(obs,o.x,o.y,b.x,b.y)};}
+  }
+  return{action_type:'wait'};
+}
+const dist=(x1,y1,x2,y2)=>Math.abs(x1-x2)+Math.abs(y1-y2);
+const coordsOf=zid=>{const p=zid.split('_');return[+p[1],+p[2]];};
+const closest=(ids,ox,oy)=>ids.reduce((a,b)=>{const[ax,ay]=coordsOf(a),[bx,by]=coordsOf(b);return dist(ox,oy,ax,ay)<=dist(ox,oy,bx,by)?a:b;});
+function bfsDir(obs,fx,fy,tx,ty){
+  const pass=new Set(obs.zones.filter(z=>z.is_accessible).map(z=>`${z.x},${z.y}`));pass.add(`${fx},${fy}`);
+  const mv=[[0,-1,'north'],[0,1,'south'],[1,0,'east'],[-1,0,'west']],q=[[fx,fy,null]],seen=new Set([`${fx},${fy}`]);
+  while(q.length){const[x,y,f]=q.shift();if(x===tx&&y===ty)return f||'north';for(const[dx,dy,d]of mv){const nx=x+dx,ny=y+dy,k=`${nx},${ny}`;if(!seen.has(k)&&pass.has(k)){seen.add(k);q.push([nx,ny,f||d]);}}}
+  const dx=tx-fx,dy=ty-fy;return Math.abs(dx)>=Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north');
 }
 
 // ── API ───────────────────────────────────────────────────────
-async function resetEnv() {
-  stopAuto(); episodeDone = false;
-  document.getElementById('toast').style.display = 'none';
-  const scenario = document.getElementById('scenario-select').value;
+async function resetEnv(){
+  stopAuto(); episodeDone=false;
+  document.getElementById('toast').style.display='none';
   setBadge('LOADING','#ffa502');
-  addLog('info', `Starting: ${scenario}...`);
-  try {
-    const r = await fetch('/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario})});
-    const obs = await r.json(); lastObs = obs; isRunning = true;
-    document.getElementById('btn-step').disabled = false;
-    document.getElementById('btn-auto').disabled = false;
+  addLog('info',`Starting scenario: ${selectedScenario}...`);
+  try{
+    const r=await fetch('/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario:selectedScenario})});
+    const obs=await r.json(); lastObs=obs; isRunning=true;
+    document.getElementById('btn-step').disabled=false;
+    document.getElementById('btn-auto').disabled=false;
     setBadge('RUNNING','#2ed573');
-    addLog('success', `Mission started — ${obs.scenario_name}`);
-    renderAll(obs); updateHeaderScore(0);
-  } catch(e) { addLog('error','Reset failed: '+e.message); setBadge('ERROR','#ff4757'); }
+    addLog('success',`Mission started — ${obs.scenario_name}`);
+    addLog('info','Critical schools need immediate intervention. Auto Play to begin.');
+    renderAll(obs); setHeaderScore(0);
+  }catch(e){addLog('error','Failed to start: '+e.message);setBadge('ERROR','#ff4757');}
 }
 
-async function stepOnce() {
-  if (!isRunning || episodeDone) return;
-  const action = greedyAction(lastObs);
-  try {
-    const r = await fetch('/step',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
-    const data = await r.json(); lastObs = data.observation;
-    const aType = action.action_type, result = data.observation.last_action_result;
-    if (aType==='intervene')     addLog('success',`[${data.observation.step_number}] ${result}`);
-    else if (aType==='move')     addLog('step',   `[${data.observation.step_number}] ${result}`);
-    else if (aType==='restock')  addLog('info',   `[${data.observation.step_number}] ${result}`);
-    else                         addLog('warn',   `[${data.observation.step_number}] Waited — penalty!`);
+async function stepOnce(){
+  if(!isRunning||episodeDone) return;
+  const action=greedyAction(lastObs);
+  try{
+    const r=await fetch('/step',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
+    const data=await r.json(); lastObs=data.observation;
+    const aType=action.action_type, res=data.observation.last_action_result;
+    if(aType==='intervene')    addLog('success',`[${data.observation.step_number}] ${res}`);
+    else if(aType==='move')    addLog('step',   `[${data.observation.step_number}] ${res}`);
+    else if(aType==='restock') addLog('info',   `[${data.observation.step_number}] ${res}`);
+    else                       addLog('warn',   `[${data.observation.step_number}] Officer waited — students at risk!`);
     renderAll(data.observation);
-    if (data.done) {
-      episodeDone = true; stopAuto();
-      const gr = await (await fetch('/grader')).json();
-      updateHeaderScore(gr.score);
-      showToast(data.observation.mission_success, gr);
-      setBadge(data.observation.mission_success?'SUCCESS':'DONE', data.observation.mission_success?'#2ed573':'#ffa502');
+    if(data.done){
+      episodeDone=true; stopAuto();
+      const gr=await(await fetch('/grader')).json();
+      setHeaderScore(gr.score);
+      showToast(data.observation.mission_success,gr,data.observation);
+      setBadge(data.observation.mission_success?'SUCCESS':'DONE',data.observation.mission_success?'#2ed573':'#ffa502');
     }
-  } catch(e) { addLog('error','Step failed: '+e.message); }
+  }catch(e){addLog('error','Step error: '+e.message);}
 }
 
-function updateHeaderScore(score) {
-  document.getElementById('h-score').textContent = typeof score==='number' ? score.toFixed(3) : '—';
+function setHeaderScore(s){document.getElementById('h-score').textContent=typeof s==='number'?s.toFixed(3):'—';}
+
+function showToast(success,gr,obs){
+  const t=document.getElementById('toast');
+  t.className=success?'win':'lose';
+  document.getElementById('t-icon').textContent=success?'🎉':'⏱️';
+  document.getElementById('t-title').textContent=success?'Mission Success!':'Mission Complete';
+  document.getElementById('t-sub').textContent=success?'90%+ students retained — outstanding performance!':'Time ran out before full retention was achieved.';
+  const sc=document.getElementById('t-score');sc.textContent=gr.score.toFixed(3);sc.style.color=success?'#2ed573':'#ffa502';
+  document.getElementById('t-retained').textContent=obs.students_retained.toLocaleString();
+  document.getElementById('t-dropped').textContent=obs.students_dropped_out.toLocaleString();
+  document.getElementById('t-steps').textContent=obs.step_number+' / '+obs.max_steps;
+  t.style.display='block';
 }
 
-function showToast(success, gr) {
-  const t = document.getElementById('toast');
-  t.className = success ? 'success-toast' : 'fail-toast';
-  document.getElementById('toast-icon').textContent  = success ? '🎉' : '⏱️';
-  document.getElementById('toast-title').textContent = success ? 'Mission Success!' : 'Mission Complete';
-  document.getElementById('toast-sub').textContent   = success
-    ? `${gr.students_retained.toLocaleString()} students retained · ${gr.steps_used} steps`
-    : `${gr.coverage_percent}% retention · ${gr.students_dropped_out} dropped out`;
-  const scoreEl = document.getElementById('toast-score');
-  scoreEl.textContent = gr.score.toFixed(3);
-  scoreEl.style.color = success ? '#2ed573' : '#ffa502';
-  t.style.display = 'block';
+function toggleAuto(){
+  if(autoInterval){stopAuto();return;}
+  const btn=document.getElementById('btn-auto');btn.textContent='⏹ Stop';btn.className='btn-stop';
+  const delay=()=>Math.max(80,1600-+document.getElementById('speed-slider').value);
+  function tick(){if(episodeDone){stopAuto();return;}stepOnce();autoInterval=setTimeout(tick,delay());}
+  autoInterval=setTimeout(tick,delay());
 }
-
-function toggleAuto() {
-  if (autoInterval) { stopAuto(); return; }
-  const btn = document.getElementById('btn-auto');
-  btn.textContent = '⏹ Stop'; btn.className = 'btn-stop';
-  const delay = () => Math.max(50, 1600 - parseInt(document.getElementById('speed-slider').value));
-  function tick() {
-    if (episodeDone) { stopAuto(); return; }
-    stepOnce();
-    autoInterval = setTimeout(tick, delay());
-  }
-  autoInterval = setTimeout(tick, delay());
-}
-function stopAuto() {
-  if (autoInterval) { clearTimeout(autoInterval); autoInterval = null; }
-  const btn = document.getElementById('btn-auto');
-  btn.textContent = '⚡ Auto'; btn.className = 'btn-auto';
+function stopAuto(){
+  if(autoInterval){clearTimeout(autoInterval);autoInterval=null;}
+  const btn=document.getElementById('btn-auto');btn.textContent='⚡ Auto Play';btn.className='btn-auto';
 }
 
 // ── Render ────────────────────────────────────────────────────
-function renderAll(obs) {
-  renderGrid(obs); renderStats(obs); renderInventory(obs); renderSchools(obs);
-  document.getElementById('h-retention').textContent = obs.coverage_percent.toFixed(1) + '%';
-  document.getElementById('h-officer').textContent   = `(${obs.officer.x},${obs.officer.y})`;
+function renderAll(obs){
+  renderGrid(obs);renderStats(obs);renderInventory(obs);renderSchools(obs);
+  document.getElementById('h-retention').textContent=obs.coverage_percent.toFixed(1)+'%';
+  document.getElementById('h-officer').textContent=`(${obs.officer.x},${obs.officer.y})`;
+  const retEl=document.getElementById('h-retention');retEl.className='hdr-val '+(obs.coverage_percent>=70?'good':obs.coverage_percent>=40?'warn':'bad');
 }
 
-function renderGrid(obs) {
-  const grid = document.getElementById('grid'); grid.innerHTML = '';
-  const ox=obs.officer.x, oy=obs.officer.y;
-  for (let y=0;y<10;y++) for (let x=0;x<10;x++) {
-    const z = obs.zones.find(z=>z.x===x&&z.y===y);
-    const cell = document.createElement('div'); cell.className='cell';
-    let icon='', name='';
-    if (!z||z.zone_type==='empty') {
-      cell.classList.add('empty');
-    } else if (z.zone_type==='blocked') {
-      cell.classList.add('blocked'); icon='⛔';
-    } else if (z.zone_type==='resource_center') {
-      cell.classList.add('resource'); icon='🏪'; name='DEPOT';
-    } else if (z.zone_type==='school') {
+function renderGrid(obs){
+  const grid=document.getElementById('grid');grid.innerHTML='';
+  const ox=obs.officer.x,oy=obs.officer.y;
+  for(let y=0;y<10;y++) for(let x=0;x<10;x++){
+    const z=obs.zones.find(z=>z.x===x&&z.y===y);
+    const cell=document.createElement('div');cell.className='cell';
+    let icon='',name='';
+    if(!z||z.zone_type==='empty'){cell.classList.add('empty');}
+    else if(z.zone_type==='blocked'){cell.classList.add('blocked');icon='⛔';}
+    else if(z.zone_type==='resource_center'){cell.classList.add('resource');icon='🏪';name='DEPOT';}
+    else if(z.zone_type==='school'){
       cell.classList.add(`school-${z.risk_level}`);
-      const icons={critical:'🔴',high:'🟠',moderate:'🟡',low:'🟢',none:'✅'};
-      icon = icons[z.risk_level]||'🏫';
-      name = z.school_name.split(' ').map(w=>w[0]).join('').slice(0,4);
+      icon={critical:'🔴',high:'🟠',moderate:'🟡',low:'🟢',none:'✅'}[z.risk_level]||'🏫';
+      name=z.school_name.split(' ').map(w=>w[0]).join('').slice(0,4);
     }
-    cell.innerHTML = `<span class="cell-icon">${icon}</span><span class="cell-name">${name}</span>`;
-    if (x===ox&&y===oy) { cell.classList.add('officer-here'); cell.innerHTML+='<div class="officer-pip"></div>'; }
-    cell.title = z ? `(${x},${y}) ${z.zone_type}${z.school_name?' — '+z.school_name:''}${z.risk_level&&z.risk_level!=='none'?' ['+z.risk_level+']':''}` : `(${x},${y}) empty`;
+    cell.innerHTML=`<span class="cell-icon">${icon}</span><span class="cell-name">${name}</span>`;
+    if(x===ox&&y===oy){cell.classList.add('officer-here');cell.innerHTML+='<div class="officer-pip"></div>';}
+    cell.title=z?`(${x},${y}) ${z.zone_type}${z.school_name?' — '+z.school_name:''}${z.risk_level&&z.risk_level!=='none'?' ['+z.risk_level+']':''}`:`(${x},${y})`;
     grid.appendChild(cell);
   }
 }
 
-function renderStats(obs) {
-  const pct=obs.coverage_percent, stepPct=Math.round(obs.step_number/obs.max_steps*100);
-  document.getElementById('s-step').textContent      = `${obs.step_number} / ${obs.max_steps}`;
-  document.getElementById('s-retention').textContent = `${pct.toFixed(1)}%`;
-  document.getElementById('s-retained').textContent  = obs.students_retained.toLocaleString();
-  document.getElementById('s-dropped').textContent   = obs.students_dropped_out.toLocaleString();
-  const crit = obs.zones.filter(z=>z.zone_type==='school'&&z.risk_level==='critical').length;
-  document.getElementById('s-critical').textContent  = crit;
-  document.getElementById('retention-bar').style.width = `${pct}%`;
-  document.getElementById('step-bar').style.width       = `${stepPct}%`;
-  document.getElementById('ret-pct').textContent  = pct.toFixed(1)+'%';
-  document.getElementById('step-pct').textContent = stepPct+'%';
-  const retEl = document.getElementById('s-retention');
-  retEl.className = 'stat-value '+(pct>=70?'good':pct>=40?'warn':'bad');
+function renderStats(obs){
+  const pct=obs.coverage_percent,sp=Math.round(obs.step_number/obs.max_steps*100);
+  document.getElementById('s-step').textContent=`${obs.step_number} / ${obs.max_steps}`;
+  document.getElementById('s-retention').textContent=`${pct.toFixed(1)}%`;
+  document.getElementById('s-retained').textContent=obs.students_retained.toLocaleString();
+  document.getElementById('s-dropped').textContent=obs.students_dropped_out.toLocaleString();
+  const crit=obs.zones.filter(z=>z.zone_type==='school'&&z.risk_level==='critical').length;
+  document.getElementById('s-critical').textContent=crit;
+  document.getElementById('retention-bar').style.width=`${pct}%`;
+  document.getElementById('step-bar').style.width=`${sp}%`;
+  document.getElementById('ret-pct').textContent=pct.toFixed(1)+'%';
+  document.getElementById('step-pct').textContent=sp+'%';
+  document.getElementById('s-retention').className='stat-value '+(pct>=70?'good':pct>=40?'warn':'bad');
 }
 
-function renderInventory(obs) {
-  const inv=obs.officer.inventory, cap=obs.officer.capacity_remaining;
-  const total=Object.values(inv).reduce((a,b)=>a+b,0)+cap;
-  for (const [k,v] of Object.entries(inv)) {
-    document.getElementById(`inv-${k}`).textContent = v;
-    const box=document.getElementById(`inv-box-${k}`);
-    box.classList.toggle('inv-low', v < 20);
+function renderInventory(obs){
+  const inv=obs.officer.inventory;
+  for(const[k,v] of Object.entries(inv)){
+    const el=document.getElementById(`inv-${k}`);if(el)el.textContent=v;
+    const box=document.getElementById(`ib-${k}`);if(box)box.classList.toggle('inv-low',v<20);
   }
 }
 
-function renderSchools(obs) {
+function renderSchools(obs){
   const list=document.getElementById('school-list');
-  const schools=obs.zones.filter(z=>z.zone_type==='school')
-    .sort((a,b)=>({critical:0,high:1,moderate:2,low:3,none:4}[a.risk_level]??9)-({critical:0,high:1,moderate:2,low:3,none:4}[b.risk_level]??9));
+  const order={critical:0,high:1,moderate:2,low:3,none:4};
+  const schools=obs.zones.filter(z=>z.zone_type==='school').sort((a,b)=>(order[a.risk_level]??9)-(order[b.risk_level]??9));
   list.innerHTML=schools.map(z=>{
     const total=Object.values(z.needs).reduce((a,b)=>a+b,0);
     const given=Object.entries(z.needs).reduce((a,[k,v])=>a+(z.interventions_given[k]||0),0);
     const pct=total>0?Math.round(given/total*100):100;
-    const remaining=Object.entries(z.needs).filter(([k,v])=>v-(z.interventions_given[k]||0)>0)
-      .map(([k,v])=>`${k}:${v-(z.interventions_given[k]||0)}`).join(' · ')||'Served ✅';
-    const barColor={critical:'#ff4757',high:'#ff6b35',moderate:'#ffa502',low:'#2ed573',none:'#2ed573'}[z.risk_level]||'#2ed573';
+    const remaining=Object.entries(z.needs).filter(([k,v])=>v-(z.interventions_given[k]||0)>0).map(([k,v])=>`${k}:${v-(z.interventions_given[k]||0)}`).join(' · ')||'Fully served ✅';
+    const col={critical:'#ff4757',high:'#ff6b35',moderate:'#ffa502',low:'#2ed573',none:'#2ed573'}[z.risk_level]||'#2ed573';
     return `<div class="school-item ${z.risk_level}">
       <div class="school-name">${z.school_name||z.zone_id}<span class="risk-tag ${z.risk_level}">${z.risk_level}</span></div>
-      <div class="school-meta">📍(${z.x},${z.y}) · 👥${z.student_count} · ${remaining}</div>
-      <div class="school-pbar">
-        <div class="progress-bar" style="height:4px;margin-top:3px"><div class="progress-fill" style="width:${pct}%;background:${barColor}"></div></div>
-      </div>
+      <div class="school-meta">📍 (${z.x},${z.y}) · 👥 ${z.student_count} students</div>
+      <div class="school-meta" style="margin-top:2px">${remaining}</div>
+      <div class="school-pbar"><div class="progress-bar" style="height:4px;margin-top:3px"><div class="progress-fill" style="width:${pct}%;background:${col}"></div></div></div>
     </div>`;
   }).join('');
 }
 
-function addLog(type, msg) {
+function addLog(type,msg){
   const log=document.getElementById('log');
-  const el=document.createElement('div'); el.className=`log-entry ${type}`; el.textContent=msg;
-  log.appendChild(el); log.scrollTop=log.scrollHeight;
-  if(log.children.length>100) log.removeChild(log.firstChild);
+  const el=document.createElement('div');el.className=`log-entry ${type}`;el.textContent=msg;
+  log.appendChild(el);log.scrollTop=log.scrollHeight;
+  if(log.children.length>120)log.removeChild(log.firstChild);
 }
-function setBadge(text,color) {
-  const b=document.getElementById('status-badge'); b.textContent=text; b.style.background=color;
-}
+function setBadge(text,color){const b=document.getElementById('status-badge');b.textContent=text;b.style.background=color;}
 </script>
 </body>
 </html>""")
-
