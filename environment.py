@@ -359,15 +359,15 @@ class SchoolGrid:
         self._officer_x, self._officer_y = nx, ny
         return True, f"Moved {direction.value} to Z_{nx}_{ny} — {target.school_name or target.zone_type.value}"
 
-    def intervene(self, zone_id: str, intervention: str, qty: int) -> Tuple[float, str]:
+    def intervene(self, zone_id: str, intervention: str, qty: int) -> Tuple[float, int, str]:
         z = self.zone_by_id(zone_id)
         if not z or z.zone_type != ZoneType.SCHOOL:
-            return 0.0, "Not a school zone"
+            return 0.0, 0, "Not a school zone"
         if self.officer_zone_id != zone_id:
-            return 0.0, f"Officer at {self.officer_zone_id}, not {zone_id}"
+            return 0.0, 0, f"Officer at {self.officer_zone_id}, not {zone_id}"
         needed = z.needs.get(intervention, 0) - z.interventions_given.get(intervention, 0)
         if needed <= 0:
-            return 0.0, f"No {intervention} needed at {z.school_name or zone_id}"
+            return 0.0, 0, f"No {intervention} needed at {z.school_name or zone_id}"
         actual = min(qty, needed)
         z.interventions_given[intervention] = z.interventions_given.get(intervention, 0) + actual
         z.steps_without_support = 0
@@ -380,7 +380,7 @@ class SchoolGrid:
         }.get(z.risk_level, 0.1)
         reward = round(base * ratio, 3)
         self._update_risk(z)
-        return reward, (
+        return reward, actual, (
             f"Delivered {actual} {intervention} to {z.school_name or zone_id} "
             f"| risk={z.risk_level.value} | reward={reward:.3f}"
         )
@@ -489,12 +489,10 @@ class SchoolDropoutEnvironment:
                 if avail < action.quantity:
                     success, msg = False, f"Only {avail} {action.intervention_type} available"
                 else:
-                    delivery_reward, msg = self._grid.intervene(
+                    delivery_reward, actual, msg = self._grid.intervene(
                         action.target_zone_id, action.intervention_type, action.quantity
                     )
                     if delivery_reward > 0:
-                        z = self._grid.zone_by_id(action.target_zone_id)
-                        actual = min(action.quantity, z.needs.get(action.intervention_type, 0))
                         self._inventory[action.intervention_type] -= actual
                     else:
                         success = False
@@ -533,7 +531,8 @@ class SchoolDropoutEnvironment:
 
         if done:
             cov = s["coverage_percent"] / 100.0
-            speed = 1.0 - self._step_count / self._scenario["max_steps"]
+            max_steps_safe = max(1, self._scenario["max_steps"])
+            speed = 1.0 - self._step_count / max_steps_safe
             terminal = round(cov * 5.0 + max(0, speed) * 2.0 + (10.0 if cov >= 1.0 else 0.0), 3)
             reward += terminal
             self._total_reward += terminal

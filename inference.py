@@ -209,16 +209,18 @@ async def run_episode(task_id: str, scenario: str) -> float:
             if done: break
 
         s = env.state
-        cov   = s["coverage_percent"] / 100.0
-        speed = max(0.0, 1.0 - s["step_count"] / obs.max_steps)
-        score = round(0.8*cov + 0.2*speed, 3)
+        cov        = s["coverage_percent"] / 100.0
+        max_steps  = max(1, obs.max_steps)
+        speed      = max(0.0, 1.0 - s["step_count"] / max_steps)
+        score      = round(0.8*cov + 0.2*speed, 4)
+        score      = max(0.0001, min(0.9999, score))
         log_end(score >= 0.5, steps, score, rewards)
         return score
 
     except Exception as e:
         print(f"[ERROR] {e}", file=sys.stderr)
-        log_end(False, steps, 0.0, rewards)
-        return 0.0
+        log_end(False, steps, 0.0001, rewards)
+        return 0.0001
 
 
 async def main():

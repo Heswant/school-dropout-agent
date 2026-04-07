@@ -170,13 +170,15 @@ async def get_tasks():
 
 @app.get("/grader")
 async def get_grader():
-    """Normalized score 0.0–1.0. Score = 80% retention + 20% speed."""
+    """Normalized score strictly between 0 and 1. Score = 80% retention + 20% speed."""
     s = env.state
     cov   = s["coverage_percent"] / 100.0
-    max_s = env._scenario["max_steps"] if env._scenario else 60
+    max_s = max(1, env._scenario["max_steps"] if env._scenario else 60)
     speed = max(0.0, 1.0 - s["step_count"] / max_s)
     score = round(0.8 * cov + 0.2 * speed, 4)
     score = max(0.0001, min(0.9999, score))
+    ret_comp = max(0.0001, min(0.9999, round(0.8 * cov, 4)))
+    spd_comp = max(0.0001, min(0.9999, round(0.2 * speed, 4)))
     return {
         "score": score,
         "coverage_percent": s["coverage_percent"],
@@ -186,8 +188,8 @@ async def get_grader():
         "is_complete": s["is_complete"],
         "mission_success": s["mission_success"],
         "breakdown": {
-            "retention_component": round(0.8 * cov, 4),
-            "speed_component":     round(0.2 * speed, 4),
+            "retention_component": ret_comp,
+            "speed_component":     spd_comp,
         },
     }
 
@@ -215,6 +217,7 @@ async def get_baseline():
 # ── Greedy baseline agent ──────────────────────────────────────
 
 async def _greedy_episode(scenario: str, max_steps: int):
+    max_steps = max(1, max_steps)
     e = SchoolDropoutEnvironment(scenario_name=scenario, rng_seed=42)
     obs = await e.reset()
     for _ in range(max_steps):
@@ -306,6 +309,7 @@ async def dashboard():
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>School Dropout Prevention Agent — AI for Education</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>"/>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
   :root {
