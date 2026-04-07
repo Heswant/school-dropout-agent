@@ -810,6 +810,7 @@ function selectScenario(id,el){
   selectedScenario=id;
   document.querySelectorAll('.sc-card').forEach(c=>c.classList.remove('selected'));
   el.classList.add('selected');
+  startMission();
 }
 
 function startMission(){
