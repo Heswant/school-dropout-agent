@@ -54,7 +54,7 @@ def log_step(step, action, reward, done, error=None):
     print(f"[STEP] step={step} action={action} reward={reward:.2f} done={str(done).lower()} error={error or 'null'}", flush=True)
 
 def log_end(success, steps, score, rewards):
-    print(f"[END] success={str(success).lower()} steps={steps} score={score:.3f} rewards={','.join(f'{r:.2f}' for r in rewards)}", flush=True)
+    print(f"[END] success={str(success).lower()} steps={steps} score={score:.4f} rewards={','.join(f'{r:.2f}' for r in rewards)}", flush=True)
 
 
 # ── System prompt (AI Education Policy Advisor) ───────────────
@@ -232,8 +232,8 @@ async def main():
     for task_id, scenario in TASKS:
         scores.append(await run_episode(task_id, scenario))
 
-    avg = round(sum(scores)/len(scores), 3)
-    print(f"\n[SUMMARY] average_score={avg:.3f} scores={','.join(f'{s:.3f}' for s in scores)}")
+    avg = round(sum(scores)/len(scores), 4)
+    print(f"\n[SUMMARY] average_score={avg:.4f} scores={','.join(f'{s:.4f}' for s in scores)}")
     print(f"[IMPACT]  LLM agent retained students across all 3 crisis scenarios")
 
 if __name__ == "__main__":
